@@ -5,10 +5,15 @@ import type { Repository } from 'typeorm';
 import { DatabaseModule } from '../../shared/infrastructure/database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
 import {
+  AI_INDEXER,
+  type AiIndexerGateway,
+} from './application/gateways/i-ai-indexer.gateway.js';
+import {
   OBJECT_STORAGE,
   type ObjectStorageGateway,
 } from './application/gateways/i-object-storage.gateway.js';
 import { MediaPersistenceService } from './application/services/media-persistence.service.js';
+import { ResourceIndexNotifier } from './application/services/resource-index-notifier.js';
 import { ConfirmUpload } from './application/use-cases/commands/confirm-upload/confirm-upload.js';
 import { DeleteMedia } from './application/use-cases/commands/delete-media/delete-media.js';
 import { ImportFromUrl } from './application/use-cases/commands/import-from-url/import-from-url.js';
@@ -24,6 +29,12 @@ import {
   PENDING_UPLOAD_REPOSITORY,
   type PendingUploadRepository,
 } from './domain/repositories/i-pending-upload.repository.js';
+import {
+  AI_SERVICE_CONFIG,
+  aiServiceConfig,
+  type AiServiceConfig,
+} from './infrastructure/ai-service.config.js';
+import { HttpAiIndexer } from './infrastructure/http/http-ai-indexer.js';
 import { InternalResourceController } from './infrastructure/http/internal-resource.controller.js';
 import { MediathequeExceptionFilter } from './infrastructure/http/mediatheque-exception.filter.js';
 import { MediathequeController } from './infrastructure/http/mediatheque.controller.js';
@@ -45,9 +56,22 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     AuthModule,
   ],
   controllers: [MediathequeController, InternalResourceController],
+  exports: [AI_SERVICE_CONFIG, MEDIA_REPOSITORY],
   providers: [
     { provide: APP_FILTER, useClass: MediathequeExceptionFilter },
     { provide: MEDIATHEQUE_CONFIG, useFactory: () => mediathequeConfig() },
+    { provide: AI_SERVICE_CONFIG, useFactory: () => aiServiceConfig() },
+    {
+      provide: AI_INDEXER,
+      inject: [AI_SERVICE_CONFIG],
+      useFactory: (config: AiServiceConfig) => new HttpAiIndexer(config),
+    },
+    {
+      provide: ResourceIndexNotifier,
+      inject: [AI_INDEXER],
+      useFactory: (aiIndexer: AiIndexerGateway) =>
+        new ResourceIndexNotifier(aiIndexer),
+    },
     {
       provide: OBJECT_STORAGE,
       inject: [MEDIATHEQUE_CONFIG],
@@ -67,12 +91,18 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     },
     {
       provide: MediaPersistenceService,
-      inject: [OBJECT_STORAGE, MEDIA_REPOSITORY, MEDIATHEQUE_CONFIG],
+      inject: [
+        OBJECT_STORAGE,
+        MEDIA_REPOSITORY,
+        MEDIATHEQUE_CONFIG,
+        ResourceIndexNotifier,
+      ],
       useFactory: (
         storage: ObjectStorageGateway,
         medias: MediaRepository,
         config: MediathequeConfig,
-      ) => new MediaPersistenceService(storage, medias, config),
+        notifier: ResourceIndexNotifier,
+      ) => new MediaPersistenceService(storage, medias, config, notifier),
     },
     {
       provide: RequestPresignedUrl,
@@ -85,12 +115,18 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     },
     {
       provide: ConfirmUpload,
-      inject: [OBJECT_STORAGE, PENDING_UPLOAD_REPOSITORY, MEDIA_REPOSITORY],
+      inject: [
+        OBJECT_STORAGE,
+        PENDING_UPLOAD_REPOSITORY,
+        MEDIA_REPOSITORY,
+        ResourceIndexNotifier,
+      ],
       useFactory: (
         storage: ObjectStorageGateway,
         pending: PendingUploadRepository,
         medias: MediaRepository,
-      ) => new ConfirmUpload(storage, pending, medias),
+        notifier: ResourceIndexNotifier,
+      ) => new ConfirmUpload(storage, pending, medias, notifier),
     },
     {
       provide: DeleteMedia,

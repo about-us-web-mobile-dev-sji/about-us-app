@@ -10,6 +10,7 @@ import type {
 } from '../../../../domain/repositories/i-media.repository.js';
 import type { PendingUploadRepository } from '../../../../domain/repositories/i-pending-upload.repository.js';
 import type { ObjectStorageGateway } from '../../../gateways/i-object-storage.gateway.js';
+import type { ResourceIndexNotifier } from '../../../services/resource-index-notifier.js';
 import type { ConfirmUploadInput } from './confirm-upload.input.js';
 import type { ConfirmUploadOutput } from './confirm-upload.output.js';
 
@@ -18,6 +19,7 @@ export class ConfirmUpload {
     private readonly storage: ObjectStorageGateway,
     private readonly pending: PendingUploadRepository,
     private readonly medias: MediaRepository,
+    private readonly notifier: ResourceIndexNotifier,
   ) {}
 
   async handle(input: ConfirmUploadInput): Promise<ConfirmUploadOutput> {
@@ -59,6 +61,7 @@ export class ConfirmUpload {
 
     const saved = await this.medias.save(media);
     await this.pending.deleteByKey(key);
+    await this.notifier.notifyNewDocument(saved);
     return this.toOutput(saved);
   }
 

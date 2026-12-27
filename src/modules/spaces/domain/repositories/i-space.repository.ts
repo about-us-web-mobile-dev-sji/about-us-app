@@ -21,6 +21,7 @@ export interface SpaceFilters {
 export const SPACE_REPOSITORY = Symbol('SPACE_REPOSITORY');
 
 export interface SpaceRepository {
+  findAll(): Promise<Space[]>;
   findById(id: UUID): Promise<Space | null>;
   findByIdOrThrow(id: UUID): Promise<Space>;
   findSchoolRoot(schoolId: UUID): Promise<Space | null>;

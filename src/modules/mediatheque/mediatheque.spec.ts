@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { ObjectStorageGateway } from './application/gateways/i-object-storage.gateway.js';
+import type { ResourceIndexNotifier } from './application/services/resource-index-notifier.js';
 import { ConfirmUpload } from './application/use-cases/commands/confirm-upload/confirm-upload.js';
 import { DeleteMedia } from './application/use-cases/commands/delete-media/delete-media.js';
 import { RegisterInternalResource } from './application/use-cases/commands/register-internal-resource/register-internal-resource.js';
@@ -87,7 +88,16 @@ describe('ConfirmUpload', () => {
       ),
     } as unknown as MediaRepository;
 
-    const result = await new ConfirmUpload(storage, pending, medias).handle({
+    const notifier = {
+      notifyNewDocument: vi.fn().mockResolvedValue(undefined),
+    } as unknown as ResourceIndexNotifier;
+
+    const result = await new ConfirmUpload(
+      storage,
+      pending,
+      medias,
+      notifier,
+    ).handle({
       key,
       nom: 'Photo test',
       categorie: MediaCategorie.PHOTO,
@@ -97,6 +107,7 @@ describe('ConfirmUpload', () => {
     expect(result.categorie).toBe(MediaCategorie.PHOTO);
     expect(result.taille).toBe(100);
     expect(pending.deleteByKey).toHaveBeenCalledWith(key);
+    expect(notifier.notifyNewDocument).toHaveBeenCalledOnce();
   });
 });
 

@@ -7,6 +7,7 @@ import { InvalidMediaException } from '../../domain/exceptions/invalid-media.exc
 import type { MediaRepository } from '../../domain/repositories/i-media.repository.js';
 import type { MediathequeConfig } from '../../infrastructure/mediatheque.config.js';
 import type { ObjectStorageGateway } from '../gateways/i-object-storage.gateway.js';
+import type { ResourceIndexNotifier } from './resource-index-notifier.js';
 
 export interface PersistMediaInput {
   nom: string;
@@ -41,6 +42,7 @@ export class MediaPersistenceService {
     private readonly storage: ObjectStorageGateway,
     private readonly medias: MediaRepository,
     private readonly config: MediathequeConfig,
+    private readonly notifier: ResourceIndexNotifier,
   ) {}
 
   async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {
@@ -101,6 +103,7 @@ export class MediaPersistenceService {
       createdAt: p.createdAt,
     };
     if (saved instanceof Ressource) output.espaceId = saved.espaceId;
+    await this.notifier.notifyNewDocument(saved);
     return output;
   }
 

@@ -55,9 +55,14 @@ export function mediathequeConfig(
     throw new Error('S3_ALLOWED_MIME_TYPES must not be empty');
   }
 
+  const supabaseUrl = env.SUPABASE_URL?.trim().replace(/\/$/, '') ?? '';
   const publicBaseUrl = (
     env.S3_PUBLIC_BASE_URL?.trim() ||
-    (endpoint && bucket ? `${endpoint.replace(/\/$/, '')}/${bucket}` : '')
+    (supabaseUrl && bucket
+      ? `${supabaseUrl}/storage/v1/object/public/${bucket}`
+      : endpoint && bucket
+        ? `${endpoint.replace(/\/$/, '')}/${bucket}`
+        : '')
   ).replace(/\/$/, '');
 
   return {
