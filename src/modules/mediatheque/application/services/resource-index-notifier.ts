@@ -19,12 +19,12 @@ export class ResourceIndexNotifier {
       await this.aiIndexer.notifyResource({
         resourceId: p.id,
         espaceId: p.espaceId,
+        nom: p.nom,
         url: p.url,
         version: parseVersion(p.version),
         mimeType: p.typeFichier,
       });
     } catch (error) {
-      // Le document est déjà persisté : ne pas faire échouer l'import de l'utilisateur.
       this.logger.error(
         `Failed to notify AI service for resource ${p.id}: ${error instanceof Error ? error.message : String(error)}`,
       );

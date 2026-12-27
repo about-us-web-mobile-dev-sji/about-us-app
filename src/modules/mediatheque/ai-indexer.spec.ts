@@ -96,6 +96,7 @@ describe('HttpAiIndexer', () => {
     ).notifyResource({
       resourceId,
       espaceId,
+      nom: 'Règlement.pdf',
       url: `${PUBLIC_BASE_URL}/espaces/${espaceId}/doc.pdf`,
       version: 2,
       mimeType: 'application/pdf',
@@ -112,6 +113,7 @@ describe('HttpAiIndexer', () => {
     expect(JSON.parse(init.body as string)).toEqual({
       resourceId,
       espaceId,
+      nom: 'Règlement.pdf',
       url: `${PUBLIC_BASE_URL}/espaces/${espaceId}/doc.pdf`,
       version: 2,
       mimeType: 'application/pdf',
@@ -130,6 +132,7 @@ describe('HttpAiIndexer', () => {
       indexer.notifyResource({
         resourceId: randomUUID(),
         espaceId: randomUUID(),
+        nom: 'doc.pdf',
         url: 'http://bad',
         version: 1,
         mimeType: 'application/pdf',
@@ -141,6 +144,7 @@ describe('HttpAiIndexer', () => {
     await new HttpAiIndexer(aiServiceConfig({})).notifyResource({
       resourceId: randomUUID(),
       espaceId: randomUUID(),
+      nom: 'doc.pdf',
       url: 'http://bad',
       version: 1,
       mimeType: 'application/pdf',
@@ -185,7 +189,7 @@ describe('ResourceIndexNotifier', () => {
     });
     await new ResourceIndexNotifier(gateway).notifyNewDocument(resource);
     expect(gateway.notifyResource).toHaveBeenCalledWith(
-      expect.objectContaining({ version: 3, espaceId }),
+      expect.objectContaining({ version: 3, espaceId, nom: 'doc' }),
     );
   });
 

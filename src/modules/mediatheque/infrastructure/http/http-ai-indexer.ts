@@ -31,6 +31,7 @@ export class HttpAiIndexer implements AiIndexerGateway {
       body: JSON.stringify({
         resourceId: request.resourceId,
         espaceId: request.espaceId,
+        nom: request.nom,
         url: request.url,
         version: request.version,
         mimeType: request.mimeType,

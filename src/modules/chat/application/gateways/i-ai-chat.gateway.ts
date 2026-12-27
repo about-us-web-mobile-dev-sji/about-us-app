@@ -14,6 +14,7 @@ export interface AiChatReference {
   page: number;
   text: string;
   boxes?: number[][];
+  nom?: string;
 }
 
 export interface AiChatRequest {
