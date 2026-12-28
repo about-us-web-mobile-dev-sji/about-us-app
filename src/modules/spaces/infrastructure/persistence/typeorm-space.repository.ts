@@ -11,6 +11,11 @@ import type { UUID } from 'node:crypto';
 export class TypeormSpaceRepository implements SpaceRepository {
   constructor(private readonly repo: Repository<SpaceEntity>) {}
 
+  async findAll(): Promise<Space[]> {
+    const entities = await this.repo.find();
+    return entities.map(SpaceMapper.toDomain);
+  }
+
   async findById(id: UUID): Promise<Space | null> {
     const entity = await this.repo.findOneBy({ id });
     return entity ? SpaceMapper.toDomain(entity) : null;

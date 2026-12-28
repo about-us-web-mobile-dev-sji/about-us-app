@@ -8,6 +8,8 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { SchoolModule } from './modules/school/school.module.js';
 import { SpacesModule } from './modules/spaces/spaces.module.js';
+import { MediathequeModule } from './modules/mediatheque/mediatheque.module.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 import superAdminConfig from './config/super-admin.config.js';
 import databaseConfig from './config/data-base.config.js';
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -41,6 +43,8 @@ const observeEnabled =
     SpacesModule,
     EventModule,
     NotificationModule,
+    MediathequeModule,
+    ChatModule,
 
     ...(observeEnabled
       ? [

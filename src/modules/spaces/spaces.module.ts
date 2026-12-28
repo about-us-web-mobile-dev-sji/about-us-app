@@ -69,6 +69,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     GetPathToRootUseCase,
     GetSchoolTreeUseCase,
     SPACE_REPOSITORY,
+    SPACE_MEMBERSHIP_REPOSITORY,
   ],
   providers: [
     {
