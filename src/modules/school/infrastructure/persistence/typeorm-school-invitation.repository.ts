@@ -46,6 +46,9 @@ export class TypeormSchoolInvitationRepository
     } else if (filters.status) {
       query.andWhere('invitation.status = :status', { status: filters.status });
     }
+    if (filters.spaceId) {
+      query.andWhere('invitation.spaceId = :spaceId', { spaceId: filters.spaceId });
+    }
     if (filters.search) {
       query.andWhere('invitation.email LIKE :search', {
         search: `%${filters.search.trim().toLowerCase()}%`,

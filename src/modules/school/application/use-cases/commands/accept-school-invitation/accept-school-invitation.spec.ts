@@ -168,6 +168,24 @@ describe('AcceptSchoolInvitation', () => {
     );
   });
 
+  it('passes the space of a space manager invitation on to the spaces module', async () => {
+    const { invitation, token } = SchoolInvitation.issue({
+      schoolId,
+      email: invitedEmail,
+      role: SchoolRole.MEMBER,
+      invitedBy: inviterId,
+      spaceId: 'space-1',
+    });
+    const ctx = setup({
+      invitations: [SchoolInvitation.reconstitute({ ...invitation.toPrimitives(), id: 'invitation-1' })],
+    });
+    await ctx.useCase.handle({ schoolId, token, userId: invitedUserId });
+    expect(ctx.emitter.emit).toHaveBeenCalledWith(
+      'invitation.accepted',
+      expect.objectContaining({ spaceId: 'space-1', adminUserId: invitedUserId, inviterId }),
+    );
+  });
+
   it('matches the invited email case-insensitively', async () => {
     const { invitation, token } = issue();
     const ctx = setup({

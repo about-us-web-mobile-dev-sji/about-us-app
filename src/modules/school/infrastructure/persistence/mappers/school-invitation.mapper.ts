@@ -15,6 +15,7 @@ export class SchoolInvitationMapper {
       createdAt: new Date(entity.createdAt),
       acceptedAt: entity.acceptedAt !== null ? new Date(entity.acceptedAt) : null,
       acceptedBy: entity.acceptedBy,
+      spaceId: entity.spaceId ?? null,
     });
   }
 
@@ -37,6 +38,7 @@ export class SchoolInvitationMapper {
       ? primitives.acceptedAt.getTime()
       : null;
     entity.acceptedBy = primitives.acceptedBy;
+    entity.spaceId = primitives.spaceId ?? null;
 
     return entity;
   }

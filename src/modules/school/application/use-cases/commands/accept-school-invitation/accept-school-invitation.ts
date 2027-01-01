@@ -128,6 +128,7 @@ export class AcceptSchoolInvitation {
         school.name,
         input.userId,
         new Date(),
+        invitation.spaceId,
       ),
     );
 

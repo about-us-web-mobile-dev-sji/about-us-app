@@ -11,5 +11,6 @@ export interface InviteSchoolMemberOutput {
     role: SchoolRole;
     status: InvitationStatus;
     expiresAt: Date;
+    spaceId: string | null;
   };
 }

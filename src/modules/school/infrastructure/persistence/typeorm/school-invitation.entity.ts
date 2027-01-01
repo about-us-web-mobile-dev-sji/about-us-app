@@ -61,4 +61,8 @@ export class SchoolInvitationEntity {
 
   @Column({ type: 'uuid', nullable: true, name: 'accepted_by' })
   acceptedBy!: string | null;
+
+  /** Space the invitee also joins on acceptance (invitation sent by a space manager). */
+  @Column({ type: 'uuid', nullable: true, name: 'space_id' })
+  spaceId!: string | null;
 }

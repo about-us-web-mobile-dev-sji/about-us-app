@@ -59,10 +59,17 @@ export class InviteSchoolMemberUseCase {
       throw new SchoolEmailDomainNotAllowedException();
     }
 
-    await this.authorization.assertSchoolAdmin(
-      { userId: input.performedBy, platformAdmin: input.platformAdmin },
-      input.schoolId,
-    );
+    // A space manager invites for its space only (checked by the spaces module).
+    if (input.spaceManager) {
+      if (!input.spaceId?.trim()) {
+        throw new InvalidSchoolMembershipException('A space is required for a space manager invitation');
+      }
+    } else {
+      await this.authorization.assertSchoolAdmin(
+        { userId: input.performedBy, platformAdmin: input.platformAdmin },
+        input.schoolId,
+      );
+    }
 
     const schoolMemberships = await this.memberships.findBySchool(
       input.schoolId,
@@ -98,6 +105,7 @@ export class InviteSchoolMemberUseCase {
       // appointed at the school's creation or through the replacement.
       role: SchoolRole.MEMBER,
       invitedBy: input.performedBy,
+      spaceId: input.spaceId,
     });
     const saved = await this.invitations.save(invitation);
 
@@ -134,6 +142,7 @@ export class InviteSchoolMemberUseCase {
         role: primitives.role,
         status: primitives.status,
         expiresAt: primitives.expiresAt,
+        spaceId: primitives.spaceId ?? null,
       },
     };
   }

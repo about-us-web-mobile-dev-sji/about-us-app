@@ -96,6 +96,26 @@ describe('InviteSchoolMemberUseCase', () => {
     ).resolves.toBeDefined();
   });
 
+  it('lets a space manager (checked by the spaces module) invite for its space', async () => {
+    const ctx = setup([membershipOf('u', SchoolRole.MEMBER)]);
+    const { invitation } = await ctx.useCase.handle({
+      ...base,
+      performedBy: 'u',
+      spaceId: 'space-1',
+      spaceManager: true,
+    });
+    expect(invitation.spaceId).toBe('space-1');
+    expect(invitation.role).toBe(SchoolRole.MEMBER);
+    expect(ctx.invitations()[0].spaceId).toBe('space-1');
+  });
+
+  it('refuses a space manager invitation without a space', async () => {
+    const ctx = setup([membershipOf('u', SchoolRole.MEMBER)]);
+    await expect(
+      ctx.useCase.handle({ ...base, performedBy: 'u', spaceManager: true }),
+    ).rejects.toBeInstanceOf(InvalidSchoolMembershipException);
+  });
+
   it('refuses a member', async () => {
     const ctx = setup([membershipOf('u', SchoolRole.MEMBER)]);
     await expect(ctx.useCase.handle({ ...base, performedBy: 'u' })).rejects.toBeInstanceOf(
