@@ -39,8 +39,15 @@ const GROUP_A1 = randomUUID();
 const CLASS_B = randomUUID();
 const OTHER_ROOT = randomUUID();
 const DELETED_CHILD = randomUUID();
+const ARCHIVED = randomUUID();
+const UNDER_ARCHIVED = randomUUID();
 
-function space(id: UUID, path: string, deleted = false): Space {
+function space(
+  id: UUID,
+  path: string,
+  deleted = false,
+  status = SpaceStatus.ACTIVE,
+): Space {
   return Space.reconstitute({
     id,
     schoolId: ROOT,
@@ -51,7 +58,7 @@ function space(id: UUID, path: string, deleted = false): Space {
     name: id,
     description: null,
     memberDesignation: null,
-    status: SpaceStatus.ACTIVE,
+    status,
     version: 1,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -67,6 +74,8 @@ const ALL_SPACES = [
   space(CLASS_B, `/${ROOT}/${CLASS_B}`),
   space(OTHER_ROOT, `/${OTHER_ROOT}`),
   space(DELETED_CHILD, `/${ROOT}/${CLASS_A}/${DELETED_CHILD}`, true),
+  space(ARCHIVED, `/${ROOT}/${ARCHIVED}`, false, SpaceStatus.ARCHIVED),
+  space(UNDER_ARCHIVED, `/${ROOT}/${ARCHIVED}/${UNDER_ARCHIVED}`),
 ];
 
 function membership(spaceId: UUID, status = SpaceMembershipStatus.ACTIVE): SpaceMembership {
@@ -135,7 +144,18 @@ afterEach(() => {
 });
 
 describe('ChatScopeResolver', () => {
-  it('donne à un MEMBER actif son espace et tous ses descendants non supprimés', async () => {
+  it('donne à un MEMBER actif son espace et tous ses ancêtres, sans les descendants', async () => {
+    const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
+
+    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, CLASS_A, GROUP_A1]);
+  });
+
+  it('ne donne pas les descendants ni les espaces frères', async () => {
     const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
 
     const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
@@ -143,7 +163,43 @@ describe('ChatScopeResolver', () => {
       GlobalRole.USER,
     );
 
-    expect([...allowed].sort()).toEqual([CLASS_A, GROUP_A1].sort());
+    expect(allowed).toEqual([ROOT, CLASS_A]);
+    expect(allowed).not.toContain(GROUP_A1);
+    expect(allowed).not.toContain(CLASS_B);
+    expect(allowed).not.toContain(OTHER_ROOT);
+  });
+
+  it('limite un membre de la racine à la racine', async () => {
+    const { spaces, memberships } = fakeScopeRepository([ROOT]);
+
+    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT]);
+  });
+
+  it('réunit les ancêtres de plusieurs memberships sans doublon', async () => {
+    const { spaces, memberships } = fakeScopeRepository([GROUP_A1, CLASS_B]);
+
+    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, CLASS_A, GROUP_A1, CLASS_B]);
+  });
+
+  it('exclut les espaces archivés ou supprimés', async () => {
+    const { spaces, memberships } = fakeScopeRepository([UNDER_ARCHIVED, DELETED_CHILD]);
+
+    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, UNDER_ARCHIVED]);
   });
 
   it('ignore les memberships REMOVED', async () => {
@@ -168,7 +224,8 @@ describe('ChatScopeResolver', () => {
       GlobalRole.SUPER_ADMIN,
     );
 
-    expect(allowed).toHaveLength(ALL_SPACES.length - 1);
+    expect(allowed).toHaveLength(ALL_SPACES.length - 2);
+    expect(allowed).not.toContain(ARCHIVED);
     expect(allowed).toContain(OTHER_ROOT);
     expect(allowed).not.toContain(DELETED_CHILD);
   });
@@ -187,7 +244,7 @@ describe('SendChat', () => {
   }
 
   it('transmet explicitement allowedEspaceIds sans espace précisé', async () => {
-    const { useCase, aiChat } = build([CLASS_A]);
+    const { useCase, aiChat } = build([GROUP_A1]);
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
@@ -197,32 +254,32 @@ describe('SendChat', () => {
     expect(aiChat.requests).toEqual([
       {
         messages: MESSAGES,
-        allowedEspaceIds: [CLASS_A, GROUP_A1],
+        allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
         espaceId: undefined,
         resourceIds: undefined,
       },
     ]);
   });
 
-  it('conserve espaceId et resourceIds lorsqu’ils sont dans le périmètre', async () => {
+  it('conserve espaceId et resourceIds d’un espace parent du membre', async () => {
     const resourceId = randomUUID();
-    const { useCase, aiChat } = build([CLASS_A], { [resourceId]: GROUP_A1 });
+    const { useCase, aiChat } = build([GROUP_A1], { [resourceId]: CLASS_A });
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
-      { messages: MESSAGES, espaceId: GROUP_A1, resourceIds: [resourceId] },
+      { messages: MESSAGES, espaceId: CLASS_A, resourceIds: [resourceId] },
     );
 
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
-      espaceId: GROUP_A1,
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
+      espaceId: CLASS_A,
       resourceIds: [resourceId],
     });
     expect(aiChat.requests[0].noContext).toBeUndefined();
   });
 
   it('demande une réponse sans contexte si espaceId est hors périmètre', async () => {
-    const { useCase, aiChat } = build([CLASS_A]);
+    const { useCase, aiChat } = build([GROUP_A1]);
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
@@ -232,7 +289,7 @@ describe('SendChat', () => {
     expect(aiChat.requests).toEqual([
       {
         messages: MESSAGES,
-        allowedEspaceIds: [CLASS_A, GROUP_A1],
+        allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
         noContext: true,
       },
     ]);
@@ -241,7 +298,7 @@ describe('SendChat', () => {
   it('demande une réponse sans contexte si un resourceId est hors périmètre ou inconnu', async () => {
     const inScope = randomUUID();
     const outOfScope = randomUUID();
-    const { useCase, aiChat } = build([CLASS_A], {
+    const { useCase, aiChat } = build([GROUP_A1], {
       [inScope]: CLASS_A,
       [outOfScope]: CLASS_B,
     });
@@ -252,7 +309,7 @@ describe('SendChat', () => {
     );
 
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
       noContext: true,
     });
     expect(aiChat.requests[0].resourceIds).toBeUndefined();
@@ -338,7 +395,7 @@ describe('HttpAiChat', () => {
 
 describe('POST /chat', () => {
   it('authentifie, valide le corps et transmet l’identité de l’utilisateur', async () => {
-    const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
+    const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
     const aiChat = new RecordingAiChat();
     const sendChat = new SendChat(
       new ChatScopeResolver(spaces, memberships),
@@ -377,7 +434,7 @@ describe('POST /chat', () => {
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ message: { role: 'model', content: 'Réponse' } });
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
       espaceId: CLASS_A,
     });
 
