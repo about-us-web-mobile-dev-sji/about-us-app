@@ -88,9 +88,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     SPACE_MEMBERSHIP_REPOSITORY,
     SPACE_AUTHORIZATION_GATEWAY,
     ReadableSpacesResolver,
-    SchoolCreatedListener,
   ],
   providers: [
+    SchoolCreatedListener,
     {
       provide: SCHOOL_MEMBERSHIP_GATEWAY,
       useFactory: (schools: SchoolAccessService) => new SchoolMembershipGatewayImpl(schools),
