@@ -89,6 +89,11 @@ describe('Délégation de l’administration (§4.5)', () => {
     ).toEqual([root.id, otherRoot.id]);
   });
 
+  it('marque les écoles administrées ; le gérant d’un espace ne passe pas pour administrateur', async () => {
+    expect((await access.managedScope(actor(ADMIN))).map((e) => [e.space.id, e.administered])).toEqual([[root.id, true]]);
+    expect((await access.managedScope(actor(MANAGER))).map((e) => [e.space.id, e.administered])).toEqual([[childWithId.id, false]]);
+  });
+
   it('réserve la lecture de l’arbre aux membres de l’école', async () => {
     await expect(access.assertCanReadSchool(actor(STUDENT), SCHOOL)).resolves.toBeUndefined();
     await expect(access.assertCanReadSchool(actor(STUDENT), OTHER_SCHOOL)).rejects.toBeInstanceOf(

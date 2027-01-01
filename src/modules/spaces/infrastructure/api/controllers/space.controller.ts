@@ -96,8 +96,9 @@ export class SpaceController {
   @Get('managed')
   @ApiOperation({ summary: 'Spaces the current user can administer' })
   async managed(@Req() req: AuthenticatedRequest) {
-    const spaces = await this.readAccess.managedSpaces(this.actor(req));
-    return spaces.map((space) => SpaceResponseDto.fromDomain(space));
+    // `administered` : racine d'une école administrée ; sinon espace géré (même la racine).
+    const entries = await this.readAccess.managedScope(this.actor(req));
+    return entries.map(({ space, administered }) => ({ ...SpaceResponseDto.fromDomain(space), administered }));
   }
 
   @Get(':id')
