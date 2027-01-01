@@ -11,6 +11,7 @@ export interface ListRessourcesItem {
   categorie: MediaCategorie;
   createdAt: Date;
   espaceId: UUID;
+  version: string;
   /** Processing state in the AI service (§3.1). */
   indexing: IndexingStatus;
 }

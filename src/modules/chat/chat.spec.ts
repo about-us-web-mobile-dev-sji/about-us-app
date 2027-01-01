@@ -29,6 +29,8 @@ import { GetConversation } from './application/use-cases/queries/get-conversatio
 import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
 import { ReportMessage } from './application/use-cases/commands/report-message/report-message.js';
 import { InMemoryConversationRepository } from './application/testing/in-memory-conversation.repository.js';
+import { ListReportedAnswers } from './application/use-cases/queries/list-reported-answers/list-reported-answers.js';
+import { UserDirectory } from '../user/application/user-directory.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
 import { aiServiceConfig } from '../mediatheque/infrastructure/ai-service.config.js';
@@ -450,6 +452,8 @@ describe('POST /chat', () => {
         { provide: GetConversation, useValue: {} },
         { provide: SetMessageSaved, useValue: {} },
         { provide: ReportMessage, useValue: {} },
+        { provide: ListReportedAnswers, useValue: {} },
+        { provide: UserDirectory, useValue: {} },
         { provide: ConfigService, useValue: config },
       ],
     })

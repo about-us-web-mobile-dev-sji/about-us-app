@@ -25,6 +25,11 @@ import { AskInConversation } from '../../application/use-cases/commands/ask-in-c
 import { ReportMessage } from '../../application/use-cases/commands/report-message/report-message.js';
 import { SetMessageSaved } from '../../application/use-cases/commands/set-message-saved/set-message-saved.js';
 import { GetConversation } from '../../application/use-cases/queries/get-conversation/get-conversation.js';
+import { ListReportedAnswers } from '../../application/use-cases/queries/list-reported-answers/list-reported-answers.js';
+import { RolesGuard } from '../../../auth/infrastructure/api/guard/roles.guard.js';
+import { Roles } from '../../../auth/infrastructure/api/decorators/roles.decorator.js';
+import { GlobalRole } from '../../../user/domain/enum/global-role.enum.js';
+import { UserDirectory } from '../../../user/application/user-directory.js';
 import { ListConversations } from '../../application/use-cases/queries/list-conversations/list-conversations.js';
 import {
   ChatRequestDto,
@@ -50,6 +55,8 @@ export class ChatController {
     private readonly setSaved: SetMessageSaved,
     private readonly report: ReportMessage,
     private readonly config: ConfigService,
+    private readonly reported: ListReportedAnswers,
+    private readonly directory: UserDirectory,
   ) {}
 
   private actor(req: AuthenticatedRequest) {
@@ -73,6 +80,31 @@ export class ChatController {
       espaceId: body.espaceId,
       resourceIds: body.resourceIds,
     });
+  }
+
+  /** Answers reported as incorrect, with the question and the reporter (platform follow-up). */
+  @Get('reports')
+  @UseGuards(RolesGuard)
+  @Roles(GlobalRole.SUPER_ADMIN)
+  async reports(@Query() query: ListConversationsQueryDto) {
+    const page = await this.reported.handle(query.page, query.limit);
+    const users = await this.directory.summaries(page.items.map((item) => item.userId));
+    return {
+      ...page,
+      items: page.items.map((item) => ({
+        id: item.answer.id,
+        conversationId: item.answer.conversationId,
+        conversationTitle: item.conversationTitle,
+        question: item.question,
+        answer: item.answer.content,
+        model: item.answer.model,
+        references: item.answer.references,
+        answeredAt: item.answer.createdAt,
+        reportedAt: item.answer.reportedAt,
+        reason: item.answer.reportReason,
+        user: users.get(item.userId) ?? null,
+      })),
+    };
   }
 
   @Get('conversations')

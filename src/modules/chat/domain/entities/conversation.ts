@@ -34,3 +34,11 @@ export type NewConversationMessage = Omit<
   ConversationMessage,
   'id' | 'createdAt' | 'saved' | 'reportedAt' | 'reportReason'
 >;
+
+/** An answer reported as incorrect, for the platform's follow-up (§4.2, §4.5). */
+export interface ReportedAnswer {
+  answer: ConversationMessage;
+  question: string | null;
+  userId: UUID;
+  conversationTitle: string;
+}

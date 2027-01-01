@@ -19,6 +19,8 @@ import { ReportMessage } from './application/use-cases/commands/report-message/r
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
 import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
 import { GetConversation } from './application/use-cases/queries/get-conversation/get-conversation.js';
+import { UserModule } from '../user/user.module.js';
+import { ListReportedAnswers } from './application/use-cases/queries/list-reported-answers/list-reported-answers.js';
 import { ListConversations } from './application/use-cases/queries/list-conversations/list-conversations.js';
 import {
   CONVERSATION_REPOSITORY,
@@ -33,6 +35,7 @@ import { ConversationOrmEntity } from './infrastructure/persistence/typeorm/conv
 @Module({
   imports: [
     AuthModule,
+    UserModule,
     SpacesModule,
     MediathequeModule,
     TypeOrmModule.forFeature([ConversationOrmEntity, ConversationMessageOrmEntity]),
@@ -69,6 +72,11 @@ import { ConversationOrmEntity } from './infrastructure/persistence/typeorm/conv
       inject: [SendChat, CONVERSATION_REPOSITORY],
       useFactory: (sendChat: SendChat, conversations: ConversationRepository) =>
         new AskInConversation(sendChat, conversations),
+    },
+    {
+      provide: ListReportedAnswers,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new ListReportedAnswers(conversations),
     },
     {
       provide: ListConversations,

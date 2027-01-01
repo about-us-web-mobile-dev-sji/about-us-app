@@ -13,6 +13,7 @@ import type { SendChat } from './application/use-cases/commands/send-chat/send-c
 import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
 import { GetConversation } from './application/use-cases/queries/get-conversation/get-conversation.js';
 import { ListConversations } from './application/use-cases/queries/list-conversations/list-conversations.js';
+import { ListReportedAnswers } from './application/use-cases/queries/list-reported-answers/list-reported-answers.js';
 import { ConversationNotFoundException } from './domain/exceptions/conversation-not-found.exception.js';
 import { MessageNotFoundException } from './domain/exceptions/message-not-found.exception.js';
 
@@ -206,6 +207,20 @@ describe('Enregistrer et signaler une réponse', () => {
 
     expect(reported.reportReason).toBe('Mauvaise heure');
     expect(reported.reportedAt).toBeInstanceOf(Date);
+  });
+
+  it('liste les réponses signalées avec leur question, la plus récente d’abord', async () => {
+    const { repo, answerId } = await conversation();
+    await new ReportMessage(repo).handle(ME.id, answerId, 'Mauvaise heure');
+
+    const page = await new ListReportedAnswers(repo).handle();
+
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
+      question: 'Q',
+      userId: ME.id,
+      answer: { id: answerId, reportReason: 'Mauvaise heure' },
+    });
   });
 
   it('refuse de signaler une question ou le message d’un autre', async () => {

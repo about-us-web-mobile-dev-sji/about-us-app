@@ -4,6 +4,7 @@ import type {
   Conversation,
   ConversationMessage,
   NewConversationMessage,
+  ReportedAnswer,
 } from '../../domain/entities/conversation.js';
 import type { ConversationRepository } from '../../domain/repositories/i-conversation.repository.js';
 
@@ -71,5 +72,19 @@ export class InMemoryConversationRepository implements ConversationRepository {
     const index = this.messages.findIndex((m) => m.id === message.id);
     this.messages[index] = message;
     return message;
+  }
+
+  async listReported({ page, limit }: PaginationParams): Promise<PaginatedResult<ReportedAnswer>> {
+    const reported = this.messages
+      .filter((m) => m.reportedAt)
+      .sort((a, b) => b.reportedAt!.getTime() - a.reportedAt!.getTime());
+    const items = reported.slice((page - 1) * limit, page * limit).map((answer) => {
+      const conversation = this.conversations.find((c) => c.id === answer.conversationId)!;
+      const question = this.messages
+        .filter((m) => m.conversationId === answer.conversationId && m.role === 'user' && m.createdAt < answer.createdAt)
+        .at(-1);
+      return { answer, question: question?.content ?? null, userId: conversation.userId, conversationTitle: conversation.title };
+    });
+    return { items, total: reported.length, page, limit, totalPages: Math.ceil(reported.length / limit) };
   }
 }

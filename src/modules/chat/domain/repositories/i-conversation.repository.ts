@@ -1,6 +1,7 @@
 import type { UUID } from 'node:crypto';
 import type { PaginatedResult, PaginationParams } from '../../../../shared/domain/pagination.js';
 import type {
+  ReportedAnswer,
   Conversation,
   ConversationMessage,
   NewConversationMessage,
@@ -17,4 +18,6 @@ export interface ConversationRepository {
   addMessage(message: NewConversationMessage): Promise<ConversationMessage>;
   findMessage(id: UUID): Promise<ConversationMessage | null>;
   saveMessage(message: ConversationMessage): Promise<ConversationMessage>;
+  /** Reported answers, most recent report first, each with the question that preceded it. */
+  listReported(pagination: PaginationParams): Promise<PaginatedResult<ReportedAnswer>>;
 }

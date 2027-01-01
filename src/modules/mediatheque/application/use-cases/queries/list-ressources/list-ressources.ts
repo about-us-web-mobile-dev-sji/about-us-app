@@ -42,6 +42,7 @@ export class ListRessources {
           categorie: p.categorie,
           createdAt: p.createdAt,
           espaceId: p.espaceId,
+          version: p.version,
           indexing: statuses.get(p.id) ?? { status: 'unknown' },
         };
       }),
