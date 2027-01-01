@@ -3,9 +3,14 @@ import { Ressource } from '../../../../domain/entities/ressource.entity.js';
 import type { MediaRepository } from '../../../../domain/repositories/i-media.repository.js';
 import type { ListRessourcesInput } from './list-ressources.input.js';
 import type { ListRessourcesOutput } from './list-ressources.output.js';
+import type { AiIndexerGateway } from '../../../gateways/i-ai-indexer.gateway.js';
+import type { UUID } from 'node:crypto';
 
 export class ListRessources {
-  constructor(private readonly medias: MediaRepository) {}
+  constructor(
+    private readonly medias: MediaRepository,
+    private readonly aiIndexer: AiIndexerGateway,
+  ) {}
 
   async handle(input: ListRessourcesInput): Promise<ListRessourcesOutput> {
     if (!input.espaceId) {
@@ -15,6 +20,10 @@ export class ListRessources {
     const items = await this.medias.findByEspaceId(
       input.espaceId,
       input.search,
+    );
+
+    const statuses = await this.aiIndexer.statuses(
+      items.map((media) => media.id).filter((id): id is UUID => Boolean(id)),
     );
 
     return {
@@ -33,6 +42,8 @@ export class ListRessources {
           categorie: p.categorie,
           createdAt: p.createdAt,
           espaceId: p.espaceId,
+          version: p.version,
+          indexing: statuses.get(p.id) ?? { status: 'unknown' },
         };
       }),
     };

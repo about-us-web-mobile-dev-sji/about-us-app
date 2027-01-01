@@ -18,10 +18,11 @@ describe('InviteSchoolMemberUseCase', () => {
   const emit = vi.fn();
   const setup = (
     members: SchoolMembership[],
-    o: { blocked?: boolean; accounts?: Record<string, string>; schoolFound?: boolean } = {},
+    o: { blocked?: boolean; accounts?: Record<string, string>; schoolFound?: boolean; allowedDomains?: string[] } = {},
   ) => {
     const w = world(members, {
       schoolStatus: o.blocked ? SchoolStatus.BLOCKED : SchoolStatus.ACTIVE,
+      allowedDomains: o.allowedDomains,
     });
     let invitations: SchoolInvitation[] = [];
     let nextId = 1;
@@ -66,6 +67,17 @@ describe('InviteSchoolMemberUseCase', () => {
   const base = { schoolId: SCHOOL_ID, email: 'new@ecole.test' };
 
   beforeEach(() => emit.mockClear());
+
+  it('refuses an address outside the school\'s allowed Google domains', async () => {
+    const ctx = setup([membershipOf('admin', SchoolRole.ADMIN)], { allowedDomains: ['lycee.cm'] });
+
+    await expect(
+      ctx.useCase.handle({ ...base, email: 'eleve@gmail.com', performedBy: 'admin' }),
+    ).rejects.toMatchObject({ code: 'SCHOOL_EMAIL_DOMAIN_NOT_ALLOWED' });
+    await expect(
+      ctx.useCase.handle({ ...base, email: 'eleve@lycee.cm', performedBy: 'admin' }),
+    ).resolves.toBeDefined();
+  });
 
   it('lets the administrator invite, always as a member', async () => {
     const ctx = setup([membershipOf('admin', SchoolRole.ADMIN)]);

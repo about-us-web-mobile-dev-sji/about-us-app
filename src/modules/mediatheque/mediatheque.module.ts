@@ -32,6 +32,14 @@ import { ImportFromUrl } from './application/use-cases/commands/import-from-url/
 import { ImportLocal } from './application/use-cases/commands/import-local/import-local.js';
 import { RegisterInternalResource } from './application/use-cases/commands/register-internal-resource/register-internal-resource.js';
 import { RequestPresignedUrl } from './application/use-cases/commands/request-presigned-url/request-presigned-url.js';
+import { ReplaceMedia } from './application/use-cases/commands/replace-media/replace-media.js';
+import { ListMediaVersions } from './application/use-cases/queries/list-media-versions/list-media-versions.js';
+import {
+  MEDIA_VERSION_REPOSITORY,
+  type MediaVersionRepository,
+} from './domain/repositories/i-media-version.repository.js';
+import { MediaVersionOrmEntity } from './infrastructure/persistence/typeorm/media-version.entity.js';
+import { TypeormMediaVersionRepository } from './infrastructure/persistence/typeorm-media-version.repository.js';
 import { ListRessources } from './application/use-cases/queries/list-ressources/list-ressources.js';
 import {
   MEDIA_REPOSITORY,
@@ -64,7 +72,7 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
 @Module({
   imports: [
     DatabaseModule,
-    TypeOrmModule.forFeature([MediaOrmEntity, PendingUploadOrmEntity]),
+    TypeOrmModule.forFeature([MediaOrmEntity, PendingUploadOrmEntity, MediaVersionOrmEntity]),
     AuthModule,
     SpacesModule,
   ],
@@ -73,6 +81,27 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
   providers: [
     { provide: APP_FILTER, useClass: MediathequeExceptionFilter },
     { provide: MEDIATHEQUE_CONFIG, useFactory: () => mediathequeConfig() },
+    {
+      provide: MEDIA_VERSION_REPOSITORY,
+      inject: [getRepositoryToken(MediaVersionOrmEntity)],
+      useFactory: (repo: Repository<MediaVersionOrmEntity>) => new TypeormMediaVersionRepository(repo),
+    },
+    {
+      provide: ReplaceMedia,
+      inject: [MEDIA_REPOSITORY, MEDIA_VERSION_REPOSITORY, MediaPersistenceService, ResourceIndexNotifier],
+      useFactory: (
+        medias: MediaRepository,
+        versions: MediaVersionRepository,
+        persistence: MediaPersistenceService,
+        notifier: ResourceIndexNotifier,
+      ) => new ReplaceMedia(medias, versions, persistence, notifier),
+    },
+    {
+      provide: ListMediaVersions,
+      inject: [MEDIA_REPOSITORY, MEDIA_VERSION_REPOSITORY],
+      useFactory: (medias: MediaRepository, versions: MediaVersionRepository) =>
+        new ListMediaVersions(medias, versions),
+    },
     {
       provide: SPACE_ACCESS,
       inject: [ReadableSpacesResolver, SPACE_AUTHORIZATION_GATEWAY],
@@ -178,8 +207,9 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     },
     {
       provide: ListRessources,
-      inject: [MEDIA_REPOSITORY],
-      useFactory: (medias: MediaRepository) => new ListRessources(medias),
+      inject: [MEDIA_REPOSITORY, AI_INDEXER],
+      useFactory: (medias: MediaRepository, aiIndexer: AiIndexerGateway) =>
+        new ListRessources(medias, aiIndexer),
     },
     {
       provide: RegisterInternalResource,

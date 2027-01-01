@@ -8,6 +8,7 @@ export class SchoolResponse {
   email!: string | null;
   website!: string | null;
   logo!: string | null;
+  allowedDomains!: string[];
   status!: string;
   createdAt!: Date;
   updatedAt!: Date;
@@ -21,6 +22,7 @@ export class SchoolResponse {
       email: output.email,
       website: output.website,
       logo: output.logo,
+      allowedDomains: output.allowedDomains ?? [],
       status: output.status,
       createdAt: output.createdAt,
       updatedAt: output.updatedAt,

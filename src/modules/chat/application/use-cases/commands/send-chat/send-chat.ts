@@ -33,22 +33,32 @@ export class SendChat {
     actor: { id: UUID; globalRole: GlobalRole },
     input: SendChatInput,
   ): Promise<AiChatResponse> {
+    return (await this.handleWithScope(actor, input)).response;
+  }
+
+  /** Same as handle, and also returns the spaces the answer could draw from. */
+  async handleWithScope(
+    actor: { id: UUID; globalRole: GlobalRole },
+    input: SendChatInput,
+  ): Promise<{ response: AiChatResponse; allowedEspaceIds: UUID[] }> {
     const allowedEspaceIds = await this.scope.resolve(actor.id, actor.globalRole);
 
     if (allowedEspaceIds.length === 0 || !(await this.isInScope(input, allowedEspaceIds))) {
-      return this.aiChat.send({
+      const response = await this.aiChat.send({
         messages: input.messages,
         allowedEspaceIds,
         noContext: true,
       });
+      return { response, allowedEspaceIds };
     }
 
-    return this.aiChat.send({
+    const response = await this.aiChat.send({
       messages: input.messages,
       allowedEspaceIds,
       espaceId: input.espaceId,
       resourceIds: input.resourceIds,
     });
+    return { response, allowedEspaceIds };
   }
 
   private async isInScope(

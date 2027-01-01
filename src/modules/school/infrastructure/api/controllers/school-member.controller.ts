@@ -1,3 +1,4 @@
+import { GlobalRole } from '../../../../user/domain/enum/global-role.enum.js';
 import { Controller, DefaultValuePipe, Delete, Get, Param, ParseEnumPipe, ParseIntPipe, Patch, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { AuthGuard, type AuthenticatedRequest } from '../../../../auth/infrastructure/api/guard/auth.guard.js';
 import { RolesGuard } from '../../../../auth/infrastructure/api/guard/roles.guard.js';
@@ -41,6 +42,7 @@ export class SchoolMemberController {
     const output = await this.listMembers.handle({
       schoolId,
       performedBy,
+      platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
       status,
       role,
       search,

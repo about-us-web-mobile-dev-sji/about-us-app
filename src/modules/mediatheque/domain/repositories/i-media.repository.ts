@@ -14,6 +14,12 @@ export interface MediaRepository {
     espaceId: UUID,
     search?: string,
   ): Promise<MediaAggregate[]>;
+  /** Resources of several spaces whose name matches, most recent first. */
+  searchInEspaces(
+    espaceIds: UUID[],
+    term: string,
+    options?: { categorie?: string; limit?: number },
+  ): Promise<MediaAggregate[]>;
   /** Marks the media deleted; it then disappears from every query. */
   softDeleteById(id: UUID): Promise<boolean>;
 }

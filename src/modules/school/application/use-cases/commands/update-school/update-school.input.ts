@@ -5,4 +5,5 @@ export interface UpdateSchoolInput {
   email?: string | null;
   website?: string | null;
   logo?: string | null;
+  allowedDomains?: string[];
 }

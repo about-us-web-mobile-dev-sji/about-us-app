@@ -1,5 +1,9 @@
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
+  IsInt,
+  Max,
+  Min,
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
@@ -24,6 +28,11 @@ export class ChatMessageDto {
 }
 
 export class ChatRequestDto {
+  /** Continue an existing conversation; the history then comes from the server. */
+  @IsOptional()
+  @IsUUID()
+  conversationId?: UUID;
+
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(20)
@@ -40,4 +49,31 @@ export class ChatRequestDto {
   @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   resourceIds?: UUID[];
+}
+
+export class ListConversationsQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class SaveMessageDto {
+  @IsBoolean()
+  saved!: boolean;
+}
+
+export class ReportMessageDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(1000)
+  reason!: string;
 }

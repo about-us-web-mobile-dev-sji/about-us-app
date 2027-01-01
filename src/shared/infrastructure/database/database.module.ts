@@ -8,6 +8,10 @@ import { CreateMediathequeSchema1791400000000 } from './migrations/1791400000000
 import { AddMediaNomCategorie1791500000000 } from './migrations/1791500000000-AddMediaNomCategorie.js';
 import { AddMediaVersion1791600000000 } from './migrations/1791600000000-AddMediaVersion.js';
 import { AddMediaDeletedAt1791700000000 } from './migrations/1791700000000-AddMediaDeletedAt.js';
+import { CreateChatHistory1791800000000 } from './migrations/1791800000000-CreateChatHistory.js';
+import { CreateMediaVersions1791900000000 } from './migrations/1791900000000-CreateMediaVersions.js';
+import { AddAuditChain1792000000000 } from './migrations/1792000000000-AddAuditChain.js';
+import { AddSchoolAllowedDomains1792100000000 } from './migrations/1792100000000-AddSchoolAllowedDomains.js';
 
 /** Applied in order at start-up, before any query (and before synchronize). */
 const MIGRATIONS = [
@@ -16,6 +20,10 @@ const MIGRATIONS = [
   AddMediaNomCategorie1791500000000,
   AddMediaVersion1791600000000,
   AddMediaDeletedAt1791700000000,
+  CreateChatHistory1791800000000,
+  CreateMediaVersions1791900000000,
+  AddAuditChain1792000000000,
+  AddSchoolAllowedDomains1792100000000,
 ];
 
 @Module({
@@ -54,6 +62,7 @@ const MIGRATIONS = [
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS notification');
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS spaces');
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS mediatheque');
+            await dataSource.query('CREATE SCHEMA IF NOT EXISTS chat');
 
             // Ancienne contrainte (schoolId, kind) bloquait plusieurs STANDARD par école.
             await dataSource.query(

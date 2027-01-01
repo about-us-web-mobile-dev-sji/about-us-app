@@ -19,7 +19,8 @@ export class UpdateSchoolUseCase {
       input.phoneNumber === undefined &&
       input.email === undefined &&
       input.website === undefined &&
-      input.logo === undefined
+      input.logo === undefined &&
+      input.allowedDomains === undefined
     ) {
       throw new InvalidSchoolException('At least one school field must be provided');
     }
@@ -43,6 +44,7 @@ export class UpdateSchoolUseCase {
       email: input.email,
       website: input.website,
       logo: input.logo,
+      allowedDomains: input.allowedDomains,
     });
     return { school: toSchoolOutput(await this.schools.save(school)) };
   }

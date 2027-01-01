@@ -8,6 +8,7 @@ import { InvalidSchoolException } from '../../../../domain/exceptions/invalid-sc
 import { InvalidSchoolMembershipException } from '../../../../domain/exceptions/invalid-school-membership.exception.js';
 import { SchoolMembershipActionForbiddenException } from '../../../../domain/exceptions/school-membership-action-forbidden.exception.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import type { SchoolAuthorizationService } from '../../../services/school-authorization.service.js';
 import type { SchoolInvitationRepository } from '../../../../domain/repositories/i-school-invitation.repository.js';
 import type { SchoolMembershipRepository } from '../../../../domain/repositories/i-school-membership.repository.js';
@@ -52,6 +53,10 @@ export class InviteSchoolMemberUseCase {
       throw new InvalidSchoolException(
         'School is blocked, no one can be invited',
       );
+    }
+
+    if (!school.acceptsEmail(email)) {
+      throw new SchoolEmailDomainNotAllowedException();
     }
 
     await this.authorization.assertSchoolAdmin(

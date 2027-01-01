@@ -14,8 +14,9 @@ import { UserDirectory } from '../../../../user/application/user-directory.js';
 
 
 @Controller('schools')
+// GET /schools is open to every user: the use case returns all schools to the
+// platform administrator and only their own schools to the others.
 @UseGuards(AuthGuard, RolesGuard)
-@Roles(GlobalRole.SUPER_ADMIN)
 export class SchoolController {
   constructor(
     private readonly createSchool: CreateSchoolUseCase,
@@ -40,6 +41,7 @@ export class SchoolController {
   }
 
   @Post()
+  @Roles(GlobalRole.SUPER_ADMIN)
   async create(@Body() dto: CreateSchoolDto, @Req() req: AuthenticatedRequest) {
     const userId = req.auth.subjectId;
 
@@ -60,6 +62,7 @@ export class SchoolController {
   }
 
   @Patch(':id')
+  @Roles(GlobalRole.SUPER_ADMIN)
   async update(@Param('id') id: string, @Body() dto: UpdateSchoolDto) {
     const output = await this.updateSchool.handle({
       schoolId: id,
@@ -68,6 +71,7 @@ export class SchoolController {
       email: dto.email,
       website: dto.website,
       logo: dto.logo,
+      allowedDomains: dto.allowedDomains,
     });
     return SchoolResponse.fromOutput(output.school, await this.directory.summaries([output.school.createdBy]));
   }

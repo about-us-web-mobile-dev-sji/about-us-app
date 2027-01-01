@@ -28,6 +28,8 @@ export interface AiChatRequest {
 export interface AiChatResponse {
   message: AiChatMessage;
   references?: AiChatReference[];
+  /** Model that generated the answer, when the AI service reports it. */
+  model?: string;
 }
 
 export interface AiChatGateway {

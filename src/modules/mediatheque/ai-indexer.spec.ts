@@ -190,7 +190,7 @@ describe('HttpAiIndexer.removeResource', () => {
 
 describe('ResourceIndexNotifier', () => {
   it('skips medias without an espaceId', async () => {
-    const gateway = { notifyResource: vi.fn(), removeResource: vi.fn() };
+    const gateway = { notifyResource: vi.fn(), removeResource: vi.fn(), statuses: vi.fn(async () => new Map()) };
     await new ResourceIndexNotifier(gateway).notifyNewDocument(
       Media.reconstitute({
         id: randomUUID(),
@@ -208,7 +208,7 @@ describe('ResourceIndexNotifier', () => {
   });
 
   it('converts a string version to a positive integer', async () => {
-    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined), removeResource: vi.fn() };
+    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined), removeResource: vi.fn(), statuses: vi.fn(async () => new Map()) };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({
       id: randomUUID(),
@@ -235,6 +235,7 @@ describe('ResourceIndexNotifier', () => {
     const gateway = {
       notifyResource: vi.fn().mockRejectedValue(new Error('HTTP 503')),
       removeResource: vi.fn(),
+      statuses: vi.fn(async () => new Map()),
     };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({

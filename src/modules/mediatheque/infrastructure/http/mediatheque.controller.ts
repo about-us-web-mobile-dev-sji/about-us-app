@@ -27,6 +27,9 @@ import { ImportLocal } from '../../application/use-cases/commands/import-local/i
 import { RequestPresignedUrl } from '../../application/use-cases/commands/request-presigned-url/request-presigned-url.js';
 import { MediaAccessPolicy } from '../../application/services/media-access.policy.js';
 import type { MediaActor } from '../../application/gateways/i-space-access.gateway.js';
+import { ReplaceMedia } from '../../application/use-cases/commands/replace-media/replace-media.js';
+import { ListMediaVersions } from '../../application/use-cases/queries/list-media-versions/list-media-versions.js';
+import { ReplaceMediaDto } from './dto/replace-media.dto.js';
 import { ListRessources } from '../../application/use-cases/queries/list-ressources/list-ressources.js';
 import { ConfirmUploadDto } from './dto/confirm-upload.dto.js';
 import { ImportFromUrlDto } from './dto/import-from-url.dto.js';
@@ -53,6 +56,8 @@ export class MediathequeController {
     private readonly listRessources: ListRessources,
     private readonly config: ConfigService,
     private readonly access: MediaAccessPolicy,
+    private readonly replaceMedia: ReplaceMedia,
+    private readonly listVersions: ListMediaVersions,
   ) {}
 
   private actor(req: AuthenticatedRequest): MediaActor {
@@ -103,6 +108,28 @@ export class MediathequeController {
     this.mutation(req);
     await this.access.assertCanWrite(this.actor(req), body.espaceId);
     return this.importLocal.handle(body);
+  }
+
+  /** Uploads a new version of a document; the previous one is kept in its history. */
+  @Post(':id/replace')
+  async replace(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: ReplaceMediaDto,
+  ) {
+    this.mutation(req);
+    const actor = this.actor(req);
+    await this.access.assertCanDelete(actor, id);
+    return this.replaceMedia.handle({ ...body, id, actorId: actor.id });
+  }
+
+  @Get(':id/versions')
+  async versions(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+  ) {
+    await this.access.assertCanReadMedia(this.actor(req), id);
+    return this.listVersions.handle(id);
   }
 
   @Delete(':id')

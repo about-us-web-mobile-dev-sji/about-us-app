@@ -11,6 +11,7 @@ import { SchoolInvitationInvalidException } from '../../../../domain/exceptions/
 import { SchoolInvitationMismatchException } from '../../../../domain/exceptions/school-invitation-mismatch.exception.js';
 import { SchoolMembershipActionForbiddenException } from '../../../../domain/exceptions/school-membership-action-forbidden.exception.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import type { SchoolInvitationRepository } from '../../../../domain/repositories/i-school-invitation.repository.js';
 import type { SchoolMembershipRepository } from '../../../../domain/repositories/i-school-membership.repository.js';
 import type { SchoolRepository } from '../../../../domain/repositories/i-school.repository.js';
@@ -65,6 +66,10 @@ export class AcceptSchoolInvitation {
       accepter.email.trim().toLowerCase() !== invitation.email.toLowerCase()
     ) {
       throw new SchoolInvitationMismatchException();
+    }
+    // The allowed domains may have changed since the invitation was sent.
+    if (!school.acceptsEmail(accepter.email)) {
+      throw new SchoolEmailDomainNotAllowedException();
     }
 
     const invitedAsAdmin = invitation.role === SchoolRole.ADMIN;
