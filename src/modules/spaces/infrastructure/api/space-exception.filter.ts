@@ -68,6 +68,10 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.NOT_FOUND;
         message = 'No active manager found for this space';
         break;
+      case 'SPACE_MEMBER_NOT_IN_SCHOOL':
+        status = HttpStatus.UNPROCESSABLE_ENTITY;
+        message = 'User is not an active member of the school of this space';
+        break;
       case 'SPACE_MANAGEMENT_FORBIDDEN':
         status = HttpStatus.FORBIDDEN;
         message = 'User cannot manage this space';

@@ -13,6 +13,7 @@ import { SpaceKind } from '../spaces/domain/enums/space-kind.js';
 import { SpaceStatus } from '../spaces/domain/enums/space-status.js';
 import type { SpaceMembershipRepository } from '../spaces/domain/repositories/i-space-membership.repository.js';
 import type { SpaceRepository } from '../spaces/domain/repositories/i-space.repository.js';
+import type { SchoolMembershipGateway } from '../spaces/application/ports/school-membership.gateway.js';
 import { SpacePath } from '../spaces/domain/value-objects/space-path.js';
 import { GlobalRole } from '../user/domain/enum/global-role.enum.js';
 import type {
@@ -101,9 +102,14 @@ function fakeScopeRepository(activeSpaceIds: UUID[]) {
       activeSpaceIds.map((spaceId) => membership(spaceId)),
     ),
   };
+  const schools: SchoolMembershipGateway = {
+    readableSchoolIds: vi.fn(async () => new Set<string>([ROOT])),
+    isActiveMember: vi.fn(async () => true),
+  };
   return {
     spaces: spaces as SpaceRepository,
     memberships: memberships as SpaceMembershipRepository,
+    schools,
   };
 }
 
@@ -145,9 +151,9 @@ afterEach(() => {
 
 describe('ReadableSpacesResolver', () => {
   it('donne à un MEMBER actif son espace et tous ses ancêtres, sans les descendants', async () => {
-    const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -156,9 +162,9 @@ describe('ReadableSpacesResolver', () => {
   });
 
   it('ne donne pas les descendants ni les espaces frères', async () => {
-    const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
+    const { spaces, memberships, schools } = fakeScopeRepository([CLASS_A]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -170,9 +176,9 @@ describe('ReadableSpacesResolver', () => {
   });
 
   it('limite un membre de la racine à la racine', async () => {
-    const { spaces, memberships } = fakeScopeRepository([ROOT]);
+    const { spaces, memberships, schools } = fakeScopeRepository([ROOT]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -181,9 +187,9 @@ describe('ReadableSpacesResolver', () => {
   });
 
   it('réunit les ancêtres de plusieurs memberships sans doublon', async () => {
-    const { spaces, memberships } = fakeScopeRepository([GROUP_A1, CLASS_B]);
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1, CLASS_B]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -192,9 +198,9 @@ describe('ReadableSpacesResolver', () => {
   });
 
   it('exclut les espaces archivés ou supprimés', async () => {
-    const { spaces, memberships } = fakeScopeRepository([UNDER_ARCHIVED, DELETED_CHILD]);
+    const { spaces, memberships, schools } = fakeScopeRepository([UNDER_ARCHIVED, DELETED_CHILD]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -202,13 +208,37 @@ describe('ReadableSpacesResolver', () => {
     expect(allowed).toEqual([ROOT, UNDER_ARCHIVED]);
   });
 
+  it('ne donne rien si l’utilisateur n’est plus membre actif de l’école', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
+    vi.mocked(schools.readableSchoolIds).mockResolvedValue(new Set());
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([]);
+  });
+
+  it('ignore les espaces d’une école où l’utilisateur n’est pas membre actif', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
+    vi.mocked(schools.readableSchoolIds).mockResolvedValue(new Set([randomUUID()]));
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([]);
+  });
+
   it('ignore les memberships REMOVED', async () => {
-    const { spaces, memberships } = fakeScopeRepository([]);
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
     vi.mocked(memberships.findMembershipsByUser).mockResolvedValue([
       membership(CLASS_A, SpaceMembershipStatus.REMOVED),
     ]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -217,9 +247,9 @@ describe('ReadableSpacesResolver', () => {
   });
 
   it('donne tous les espaces à un SUPER_ADMIN', async () => {
-    const { spaces, memberships } = fakeScopeRepository([]);
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
 
-    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.SUPER_ADMIN,
     );
@@ -233,10 +263,10 @@ describe('ReadableSpacesResolver', () => {
 
 describe('SendChat', () => {
   function build(activeSpaceIds: UUID[], resourceSpaces: Record<string, UUID> = {}) {
-    const { spaces, memberships } = fakeScopeRepository(activeSpaceIds);
+    const { spaces, memberships, schools } = fakeScopeRepository(activeSpaceIds);
     const aiChat = new RecordingAiChat();
     const useCase = new SendChat(
-      new ReadableSpacesResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships, schools),
       fakeMedias(resourceSpaces),
       aiChat,
     );
@@ -395,10 +425,10 @@ describe('HttpAiChat', () => {
 
 describe('POST /chat', () => {
   it('authentifie, valide le corps et transmet l’identité de l’utilisateur', async () => {
-    const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
     const aiChat = new RecordingAiChat();
     const sendChat = new SendChat(
-      new ReadableSpacesResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships, schools),
       fakeMedias({}),
       aiChat,
     );
