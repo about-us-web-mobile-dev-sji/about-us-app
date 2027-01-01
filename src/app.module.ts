@@ -19,7 +19,8 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { UserModule } from './modules/user/user.module.js';
 import { EventModule } from './modules/event/event.module.js';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, Reflector } from '@nestjs/core';
+import { RateLimitGuard } from './shared/infrastructure/http/rate-limit.js';
 import { GlobalExceptionFilter } from './shared/infrastructure/http/global-exception.filter.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -65,6 +66,7 @@ const observeEnabled =
   providers: [
     AppService,
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
+    { provide: APP_GUARD, useFactory: (reflector: Reflector) => new RateLimitGuard(reflector), inject: [Reflector] },
   ],
 })
 export class AppModule {}
