@@ -264,9 +264,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: GetMembersUseCase,
-      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository) =>
-        new GetMembersUseCase(spaces, memberships),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY],
+      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository, schools: SchoolMembershipGateway) =>
+        new GetMembersUseCase(spaces, memberships, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: GetEffectiveManagersUseCase,

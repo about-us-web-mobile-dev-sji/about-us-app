@@ -43,6 +43,14 @@ export class SpaceRootDeleteForbiddenException extends SpaceException {
   }
 }
 
+/** The school root is managed through the school administrator role, never by a space manager. */
+export class SpaceRootManagerForbiddenException extends SpaceException {
+  constructor() {
+    super('The school root has no manager: it is run by the school administrator', 'SPACE_ROOT_MANAGER_FORBIDDEN');
+    this.name = 'SpaceRootManagerForbiddenException';
+  }
+}
+
 export class SpaceCrossSchoolMoveForbiddenException extends SpaceException {
   constructor() {
     super('Cannot move space across different schools', 'SPACE_CROSS_SCHOOL_MOVE_FORBIDDEN');

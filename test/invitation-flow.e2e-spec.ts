@@ -89,9 +89,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Ajout d’un admin d’école e
 
     // Domaines autorisés.
     await http().patch(`/schools/${schoolA}`).set(SA).send({ allowedDomains: ['ecole-a.cm'] }).expect(200);
-    expect((await http().post(`/schools/${schoolA}/invitations`).set(adminA.auth).send({ email: 'perso@gmail.com' })).body.code).toBe(
-      'SCHOOL_EMAIL_DOMAIN_NOT_ALLOWED',
-    );
+    // L'administrateur peut inviter une adresse extérieure (parent, intervenant).
+    await http().post(`/schools/${schoolA}/invitations`).set(adminA.auth).send({ email: 'perso@gmail.com' }).expect(201);
 
     // Membre invité par l'administrateur d'école ; le mauvais compte ne peut pas accepter.
     await http().post(`/schools/${schoolA}/invitations`).set(adminA.auth).send({ email: 'Marie@Ecole-A.cm' }).expect(201);
@@ -159,17 +158,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Ajout d’un admin d’école e
     await accept(schoolA, nina.auth, 'nina@ecole-a.cm').expect(201);
     await http().put(`/spaces/${classe}/members/manager`).set(adminA.auth).send({ userId: nina.id }).expect(200);
 
-    // L'administrateur remplacé perd aussi les espaces qu'il gérait directement.
+    // L'administrateur remplacé redevient simple membre : il garde les espaces qu'il gère directement.
     const classe2 = (await http().post('/spaces').set(adminA.auth).send({ parentId: root.id, name: 'Classe 2' }).expect(201)).body.id;
     await http().put(`/spaces/${classe2}/members/manager`).set(adminA.auth).send({ userId: adminA.id }).expect(200);
     await http().patch(`/schools/${schoolA}/administrator`).set(SA).send({ newAdminUserId: nina.id }).expect(200);
-    expect((await http().get('/spaces/managed').set(adminA.auth).expect(200)).body).toEqual([]);
-    await http().post('/spaces').set(adminA.auth).send({ parentId: classe2, name: 'X' }).expect(403);
+    expect(
+      (await http().get('/spaces/managed').set(adminA.auth).expect(200)).body.map((e: { id: string; administered: boolean }) => [e.id, e.administered]),
+    ).toEqual([[classe2, false]]);
+    await http().get(`/spaces/school/${schoolA}/tree`).set(adminA.auth).expect(403);
+    await http().post('/spaces').set(adminA.auth).send({ parentId: classe2, name: 'X' }).expect(201);
 
-    // Domaines restreints entre l'invitation et l'acceptation.
+    // Domaines restreints entre l'invitation et l'acceptation : une invitation du
+    // super-admin admet quand même l'adresse extérieure.
     const schoolD = (await http().post('/schools').set(SA).send({ name: 'Ecole D', email: 'chef@gmail.com' }).expect(201)).body.id;
     await http().patch(`/schools/${schoolD}`).set(SA).send({ allowedDomains: ['ecole-d.cm'] }).expect(200);
     const chef = await signIn('g-chef', 'chef@gmail.com');
-    expect((await accept(schoolD, chef.auth, 'chef@gmail.com')).body.code).toBe('SCHOOL_EMAIL_DOMAIN_NOT_ALLOWED');
+    expect((await accept(schoolD, chef.auth, 'chef@gmail.com').expect(201)).body.membership.role).toBe('ADMIN');
+
+    // Inscription par domaine : un compte de ecole-d.cm entre seul dans l'école et son espace racine.
+    const eleve = await signIn('g-eleve-d', 'eleve@ecole-d.cm');
+    const rootD = (await http().get(`/spaces/school/${schoolD}/tree`).set(SA).expect(200)).body.find((s: { kind: string }) => s.kind === 'SCHOOL_ROOT');
+    // L'ajout à la racine se fait par événement : on attend qu'il ait eu lieu.
+    const waitFor = async (check: () => Promise<boolean>) => {
+      for (let i = 0; i < 20; i++) {
+        if (await check()) return;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      throw new Error('condition never met');
+    };
+    await waitFor(async () =>
+      (await http().get(`/spaces/${rootD.id}/members`).set(SA).expect(200)).body.items.some((m: { user: { id: string } }) => m.user.id === eleve.id),
+    );
+    // Une adresse hors domaine et sans invitation ne peut pas créer de compte.
+    expect((await google('g-inconnu', 'inconnu@gmail.com')).status).not.toBe(200);
   }, 120_000);
 });

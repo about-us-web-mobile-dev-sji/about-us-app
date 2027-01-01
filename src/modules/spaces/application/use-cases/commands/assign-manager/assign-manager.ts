@@ -1,3 +1,4 @@
+import { SpaceRootManagerForbiddenException } from '../../../../domain/exceptions/space.exceptions.js';
 import { SpaceMembership } from '../../../../domain/entities/space-membership.js';
 import { SpaceMembershipRole } from '../../../../domain/enums/space-membership-role.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
@@ -19,6 +20,8 @@ export class AssignManagerUseCase {
   async handle(input: AssignManagerInput): Promise<AssignManagerOutput> {
     // 1. Vérifier que l'espace existe
     const space = await this.spaces.findByIdOrThrow(input.spaceId);
+    // 1b. La racine de l'école n'a pas de gérant : c'est le rôle de l'administrateur.
+    if (space.isRoot()) throw new SpaceRootManagerForbiddenException();
 
     // 2. Vérifier les droits de l'acteur
     await this.auth.canManageSpaceOrThrow(input.actorId, space.id!);
