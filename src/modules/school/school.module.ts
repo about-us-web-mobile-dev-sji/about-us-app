@@ -105,8 +105,12 @@ import {
     },
     {
       provide: UpdateSchoolUseCase,
-      useFactory: (schools: SchoolRepository) => new UpdateSchoolUseCase(schools),
-      inject: [SCHOOL_REPOSITORY],
+      useFactory: (
+        schools: SchoolRepository,
+        authorization: SchoolAuthorizationService,
+        users: UserAccountService,
+      ) => new UpdateSchoolUseCase(schools, authorization, users),
+      inject: [SCHOOL_REPOSITORY, SchoolAuthorizationService, UserAccountService],
     },
     {
       provide: ToggleSchoolStatus,
@@ -238,12 +242,6 @@ import {
       inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SchoolAuthorizationService],
     },
 
-    {
-      provide: UpdateSchoolUseCase,
-      useFactory: (schools: SchoolRepository) =>
-        new UpdateSchoolUseCase(schools),
-      inject: [SCHOOL_REPOSITORY],
-    },
   ],
   exports: [
     SchoolAccessService,
