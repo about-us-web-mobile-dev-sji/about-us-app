@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -52,7 +52,8 @@ import {
     ]),
     UserModule,
     AuthModule,
-    SpacesModule,
+    // Cycle École ↔ Espaces : les deux modules se référencent (ESM), d'où forwardRef.
+    forwardRef(() => SpacesModule),
   ],
   controllers: [
     SchoolController,
