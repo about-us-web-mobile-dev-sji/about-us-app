@@ -39,6 +39,8 @@ import { GetEffectiveMemberDesignationUseCase } from './application/use-cases/qu
 import { GetSpacesByDesignationKeyUseCase } from './application/use-cases/queries/get-spaces-by-designation-key/get-spaces-by-designation-key.js';
 import { SpaceController } from './infrastructure/api/controllers/space.controller.js';
 import { SpaceMembershipController } from './infrastructure/api/controllers/space-membership.controller.js';
+import { SpaceInvitationController } from './infrastructure/api/controllers/space-invitation.controller.js';
+import { InvitationAcceptedSpaceListener } from './infrastructure/events/invitation-accepted-space.listener.js';
 import { SpaceDesignationController } from './infrastructure/api/controllers/space-designation.controller.js';
 import {
   SPACE_REPOSITORY,
@@ -74,7 +76,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     UserModule,
     forwardRef(() => SchoolModule),
   ],
-  controllers: [SpaceController, SpaceMembershipController, SpaceDesignationController],
+  controllers: [SpaceController, SpaceMembershipController, SpaceDesignationController, SpaceInvitationController],
   exports: [
     EnsureSchoolRootUseCase,
     PurgeSchoolSpaceTreeUseCase,
@@ -91,6 +93,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
   ],
   providers: [
     SchoolCreatedListener,
+    InvitationAcceptedSpaceListener,
     {
       provide: SCHOOL_MEMBERSHIP_GATEWAY,
       useFactory: (schools: SchoolAccessService) => new SchoolMembershipGatewayImpl(schools),

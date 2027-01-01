@@ -55,6 +55,8 @@ export interface SchoolInvitationOutput {
   invitedBy: string;
   acceptedAt: Date | null;
   acceptedBy: string | null;
+  /** Space the invitee also joins on acceptance, when a space manager invited them. */
+  spaceId: string | null;
 }
 
 export const toSchoolInvitationOutput = (
@@ -73,5 +75,6 @@ export const toSchoolInvitationOutput = (
     invitedBy: p.invitedBy,
     acceptedAt: p.acceptedAt,
     acceptedBy: p.acceptedBy,
+    spaceId: p.spaceId ?? null,
   };
 };

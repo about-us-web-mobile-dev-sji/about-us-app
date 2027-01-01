@@ -247,6 +247,9 @@ import {
   ],
   exports: [
     SchoolAccessService,
+    // Le gérant d'un espace invite pour son espace depuis le module des espaces.
+    InviteSchoolMemberUseCase,
+    ListSchoolInvitationsUseCase,
     CreateSchoolUseCase,
     ReplaceSchoolAdministratorUseCase,
     ListSchoolsUseCase,
