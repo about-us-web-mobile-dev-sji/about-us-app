@@ -46,8 +46,8 @@ export class TypeormMediaRepository implements MediaRepository {
     return entities.map((entity) => MediaMapper.toDomain(entity));
   }
 
-  async deleteById(id: UUID): Promise<boolean> {
-    const result = await this.repo.delete({ id });
+  async softDeleteById(id: UUID): Promise<boolean> {
+    const result = await this.repo.softDelete({ id });
     return (result.affected ?? 0) > 0;
   }
 }

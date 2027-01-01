@@ -112,41 +112,69 @@ describe('ConfirmUpload', () => {
 });
 
 describe('DeleteMedia', () => {
-  it('deletes storage object then database row', async () => {
+  const props = {
+    nom: 'a',
+    url: 'https://cdn/a',
+    taille: 1,
+    typeFichier: 'application/pdf',
+    categorie: MediaCategorie.PDF,
+    storageKey: 'espaces/e/a',
+    version: '1',
+    createdAt: new Date(),
+  };
+  const indexer = () => ({ notifyResource: vi.fn(), removeResource: vi.fn() });
+
+  it('removes a resource from the RAG index, then soft-deletes it', async () => {
     const id = randomUUID();
-    const storage = {
-      deleteObject: vi.fn(),
-    } as unknown as ObjectStorageGateway;
+    const aiIndexer = indexer();
+    const order: string[] = [];
+    aiIndexer.removeResource.mockImplementation(async () => void order.push('index'));
     const medias = {
-      findById: vi.fn().mockResolvedValue(
-        Media.reconstitute({
-          id,
-          nom: 'a',
-          url: 'https://cdn/a',
-          taille: 1,
-          typeFichier: 'image/png',
-          categorie: MediaCategorie.PHOTO,
-          storageKey: 'medias/a',
-          version: '1',
-          createdAt: new Date(),
-        }),
-      ),
-      deleteById: vi.fn().mockResolvedValue(true),
+      findById: vi.fn().mockResolvedValue(Ressource.reconstitute({ ...props, id, espaceId: randomUUID() })),
+      softDeleteById: vi.fn(async () => (order.push('row'), true)),
     } as unknown as MediaRepository;
 
-    await new DeleteMedia(storage, medias).handle({ id });
-    expect(storage.deleteObject).toHaveBeenCalledWith('medias/a');
-    expect(medias.deleteById).toHaveBeenCalledWith(id);
+    await new DeleteMedia(aiIndexer, medias).handle({ id });
+
+    expect(aiIndexer.removeResource).toHaveBeenCalledWith(id);
+    expect(medias.softDeleteById).toHaveBeenCalledWith(id);
+    expect(order).toEqual(['index', 'row']);
+  });
+
+  it('keeps the media when the AI service cannot remove it', async () => {
+    const id = randomUUID();
+    const aiIndexer = indexer();
+    aiIndexer.removeResource.mockRejectedValue(new Error('AI down'));
+    const medias = {
+      findById: vi.fn().mockResolvedValue(Ressource.reconstitute({ ...props, id, espaceId: randomUUID() })),
+      softDeleteById: vi.fn(),
+    } as unknown as MediaRepository;
+
+    await expect(new DeleteMedia(aiIndexer, medias).handle({ id })).rejects.toThrow('AI down');
+    expect(medias.softDeleteById).not.toHaveBeenCalled();
+  });
+
+  it('soft-deletes a media outside any space without calling the AI service', async () => {
+    const id = randomUUID();
+    const aiIndexer = indexer();
+    const medias = {
+      findById: vi.fn().mockResolvedValue(Media.reconstitute({ ...props, id })),
+      softDeleteById: vi.fn().mockResolvedValue(true),
+    } as unknown as MediaRepository;
+
+    await new DeleteMedia(aiIndexer, medias).handle({ id });
+
+    expect(aiIndexer.removeResource).not.toHaveBeenCalled();
+    expect(medias.softDeleteById).toHaveBeenCalledWith(id);
   });
 
   it('throws when media is missing', async () => {
-    const storage = { deleteObject: vi.fn() } as unknown as ObjectStorageGateway;
     const medias = {
       findById: vi.fn().mockResolvedValue(null),
     } as unknown as MediaRepository;
 
     await expect(
-      new DeleteMedia(storage, medias).handle({ id: randomUUID() }),
+      new DeleteMedia(indexer(), medias).handle({ id: randomUUID() }),
     ).rejects.toBeInstanceOf(MediaNotFoundException);
   });
 });

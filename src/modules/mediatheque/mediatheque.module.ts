@@ -160,9 +160,9 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     },
     {
       provide: DeleteMedia,
-      inject: [OBJECT_STORAGE, MEDIA_REPOSITORY],
-      useFactory: (storage: ObjectStorageGateway, medias: MediaRepository) =>
-        new DeleteMedia(storage, medias),
+      inject: [AI_INDEXER, MEDIA_REPOSITORY],
+      useFactory: (aiIndexer: AiIndexerGateway, medias: MediaRepository) =>
+        new DeleteMedia(aiIndexer, medias),
     },
     {
       provide: ImportFromUrl,
