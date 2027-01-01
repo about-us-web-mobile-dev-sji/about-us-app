@@ -10,6 +10,8 @@ export interface MediaRepository {
   save(media: MediaAggregate): Promise<MediaAggregate>;
   findById(id: UUID): Promise<MediaAggregate | null>;
   findByStorageKey(storageKey: string): Promise<MediaAggregate | null>;
+  /** A live resource of the space with this content hash, if any. */
+  findBySha256InEspace(espaceId: UUID, sha256: string): Promise<MediaAggregate | null>;
   findByEspaceId(
     espaceId: UUID,
     search?: string,

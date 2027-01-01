@@ -26,7 +26,9 @@ export class AddAuditChain1792000000000 implements MigrationInterface {
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX IF EXISTS event.uq_event_logs_sequence`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS event.uq_event_logs_sequence`,
+    );
     await queryRunner.query(`
       ALTER TABLE IF EXISTS event.event_logs
         DROP COLUMN IF EXISTS "hash",

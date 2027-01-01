@@ -10,6 +10,8 @@ export interface MediaProps {
   categorie: MediaCategorie;
   storageKey: string;
   version: string;
+  /** SHA-256 of the stored file (hex), to detect duplicates (§5.2). Unknown for direct uploads. */
+  sha256?: string | null;
   createdAt: Date;
 }
 
@@ -67,6 +69,10 @@ export class Media {
     return this.props.version;
   }
 
+  get sha256(): string | null {
+    return this.props.sha256 ?? null;
+  }
+
   get createdAt(): Date {
     return this.props.createdAt;
   }
@@ -82,6 +88,7 @@ export class Media {
     typeFichier: string;
     categorie: MediaCategorie;
     storageKey: string;
+    sha256?: string | null;
   }): void {
     const current = Number(this.props.version);
     const next = Number.isSafeInteger(current) && current > 0 ? current + 1 : 2;
