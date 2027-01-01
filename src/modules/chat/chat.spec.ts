@@ -23,6 +23,12 @@ import type {
 } from './application/gateways/i-ai-chat.gateway.js';
 import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
+import { AskInConversation } from './application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { ListConversations } from './application/use-cases/queries/list-conversations/list-conversations.js';
+import { GetConversation } from './application/use-cases/queries/get-conversation/get-conversation.js';
+import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
+import { ReportMessage } from './application/use-cases/commands/report-message/report-message.js';
+import { InMemoryConversationRepository } from './application/testing/in-memory-conversation.repository.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
 import { aiServiceConfig } from '../mediatheque/infrastructure/ai-service.config.js';
@@ -437,7 +443,11 @@ describe('POST /chat', () => {
     const module = await Test.createTestingModule({
       controllers: [ChatController],
       providers: [
-        { provide: SendChat, useValue: sendChat },
+        { provide: AskInConversation, useValue: new AskInConversation(sendChat, new InMemoryConversationRepository()) },
+        { provide: ListConversations, useValue: {} },
+        { provide: GetConversation, useValue: {} },
+        { provide: SetMessageSaved, useValue: {} },
+        { provide: ReportMessage, useValue: {} },
         { provide: ConfigService, useValue: config },
       ],
     })
@@ -462,7 +472,9 @@ describe('POST /chat', () => {
       .post('/chat')
       .send({ messages: MESSAGES, espaceId: CLASS_A });
     expect(ok.status).toBe(200);
-    expect(ok.body).toEqual({ message: { role: 'model', content: 'Réponse' } });
+    expect(ok.body).toMatchObject({ message: { role: 'model', content: 'Réponse' } });
+    expect(ok.body.conversationId).toEqual(expect.any(String));
+    expect(ok.body.messageId).toEqual(expect.any(String));
     expect(aiChat.requests[0]).toMatchObject({
       allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
       espaceId: CLASS_A,

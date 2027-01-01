@@ -1,9 +1,14 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseUUIDPipe,
   Post,
+  Put,
+  Query,
   Req,
   UseGuards,
   UsePipes,
@@ -16,8 +21,17 @@ import {
   type AuthenticatedRequest,
 } from '../../../auth/infrastructure/api/guard/auth.guard.js';
 import { verifyWebOrigin } from '../../../auth/infrastructure/api/auth-transport.js';
-import { SendChat } from '../../application/use-cases/commands/send-chat/send-chat.js';
-import { ChatRequestDto } from './dto/chat-request.dto.js';
+import { AskInConversation } from '../../application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { ReportMessage } from '../../application/use-cases/commands/report-message/report-message.js';
+import { SetMessageSaved } from '../../application/use-cases/commands/set-message-saved/set-message-saved.js';
+import { GetConversation } from '../../application/use-cases/queries/get-conversation/get-conversation.js';
+import { ListConversations } from '../../application/use-cases/queries/list-conversations/list-conversations.js';
+import {
+  ChatRequestDto,
+  ListConversationsQueryDto,
+  ReportMessageDto,
+  SaveMessageDto,
+} from './dto/chat-request.dto.js';
 
 @Controller('chat')
 @UseGuards(AuthGuard)
@@ -30,23 +44,68 @@ import { ChatRequestDto } from './dto/chat-request.dto.js';
 )
 export class ChatController {
   constructor(
-    private readonly sendChat: SendChat,
+    private readonly ask: AskInConversation,
+    private readonly listConversations: ListConversations,
+    private readonly getConversation: GetConversation,
+    private readonly setSaved: SetMessageSaved,
+    private readonly report: ReportMessage,
     private readonly config: ConfigService,
   ) {}
 
-  @Post()
-  @HttpCode(HttpStatus.OK)
-  chat(@Req() req: AuthenticatedRequest, @Body() body: ChatRequestDto) {
+  private actor(req: AuthenticatedRequest) {
+    return { id: req.auth.user.id as UUID, globalRole: req.auth.user.globalRole };
+  }
+
+  private mutation(req: AuthenticatedRequest) {
     if (req.cookies?.access_token) {
       verifyWebOrigin(req, this.config.getOrThrow<string>('auth.webOrigin'));
     }
-    return this.sendChat.handle(
-      { id: req.auth.user.id as UUID, globalRole: req.auth.user.globalRole },
-      {
-        messages: body.messages,
-        espaceId: body.espaceId,
-        resourceIds: body.resourceIds,
-      },
-    );
+  }
+
+  /** Asks the assistant; the exchange is recorded in a conversation (new or given). */
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  chat(@Req() req: AuthenticatedRequest, @Body() body: ChatRequestDto) {
+    this.mutation(req);
+    return this.ask.handle(this.actor(req), {
+      conversationId: body.conversationId,
+      messages: body.messages,
+      espaceId: body.espaceId,
+      resourceIds: body.resourceIds,
+    });
+  }
+
+  @Get('conversations')
+  conversations(@Req() req: AuthenticatedRequest, @Query() query: ListConversationsQueryDto) {
+    return this.listConversations.handle(this.actor(req).id, query.page, query.limit);
+  }
+
+  @Get('conversations/:id')
+  conversation(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+  ) {
+    return this.getConversation.handle(this.actor(req), id);
+  }
+
+  @Put('messages/:id/saved')
+  saved(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: SaveMessageDto,
+  ) {
+    this.mutation(req);
+    return this.setSaved.handle(this.actor(req).id, id, body.saved);
+  }
+
+  @Post('messages/:id/report')
+  @HttpCode(HttpStatus.OK)
+  reportMessage(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: ReportMessageDto,
+  ) {
+    this.mutation(req);
+    return this.report.handle(this.actor(req).id, id, body.reason);
   }
 }
