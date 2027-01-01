@@ -93,6 +93,7 @@ describe('@Public() routes', () => {
     'app.controller.ts',
     'modules/auth/infrastructure/api/controllers/mobile-auth.controller.ts',
     'modules/auth/infrastructure/api/controllers/web-auth.controller.ts',
+    'shared/infrastructure/http/health.controller.ts',
   ];
 
   const root = join(import.meta.dirname, '../../../../..');
