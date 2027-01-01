@@ -16,6 +16,8 @@ const OTHER_SCHOOL = randomUUID();
 const ADMIN = randomUUID();
 const MANAGER = randomUUID();
 const STUDENT = randomUUID();
+/** Gérant de l'espace enfant, mais suspendu ou révoqué de l'école. */
+const FORMER_MANAGER = randomUUID();
 
 const root = Space.reconstitute({ ...Space.createRoot({ schoolId: SCHOOL, name: 'École' }).toPrimitives(), id: randomUUID() });
 const child = Space.createStandard({ parent: root, name: 'ISI' });
@@ -39,20 +41,20 @@ const spaces = {
 
 const schools: SchoolMembershipGateway = {
   readableSchoolIds: vi.fn(async () => new Set<string>()),
-  isActiveMember: vi.fn(async (userId: UUID, schoolId: UUID) => schoolId === SCHOOL && userId !== randomUUID()),
+  isActiveMember: vi.fn(async (userId: UUID, schoolId: UUID) => schoolId === SCHOOL && userId !== FORMER_MANAGER),
   isSchoolAdmin: vi.fn(async (userId: UUID, schoolId: UUID) => userId === ADMIN && schoolId === SCHOOL),
   administeredSchoolIds: vi.fn(async (userId: UUID) => (userId === ADMIN ? [SCHOOL] : [])),
 };
 
 const memberships = {
   findManagerMembershipsForUser: vi.fn(async (userId: UUID) =>
-    userId === MANAGER ? [{ spaceId: childWithId.id }] : [],
+    userId === MANAGER || userId === FORMER_MANAGER ? [{ spaceId: childWithId.id }] : [],
   ),
 } as unknown as SpaceMembershipRepository;
 
 const canManage = {
   handle: vi.fn(async (userId: UUID, spaceId: UUID) => ({
-    canManage: userId === MANAGER && spaceId === childWithId.id,
+    canManage: (userId === MANAGER || userId === FORMER_MANAGER) && spaceId === childWithId.id,
   })),
 } as unknown as CanManageUseCase;
 const users = {
@@ -94,5 +96,10 @@ describe('Délégation de l’administration (§4.5)', () => {
     await expect(access.assertCanReadSpace(actor(STUDENT), otherRoot.id!)).rejects.toBeInstanceOf(
       SpaceAccessForbiddenException,
     );
+  });
+
+  it('un gérant qui n’est plus membre actif de l’école perd la gestion et son entrée dans le portail', async () => {
+    expect(await authorization.canManageSpace(FORMER_MANAGER, childWithId.id!)).toBe(false);
+    expect(await access.managedSpaces(actor(FORMER_MANAGER))).toEqual([]);
   });
 });
