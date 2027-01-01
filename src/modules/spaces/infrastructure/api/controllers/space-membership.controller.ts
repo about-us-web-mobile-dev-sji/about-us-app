@@ -9,6 +9,7 @@ import {
   Query,
   UseGuards,
   Req,
+  ParseUUIDPipe,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '../../../../auth/infrastructure/api/guard/auth.guard.js';
@@ -67,18 +68,6 @@ export class SpaceMembershipController {
     return this.present(result);
   }
 
-  @Delete(':userId')
-  @ApiOperation({ summary: 'Remove a member from the space' })
-  @ApiResponse({ status: 200, type: SpaceMembershipResponseDto })
-  async remove(@Param('spaceId') spaceId: string, @Param('userId') userId: string, @Req() req: AuthenticatedRequest) {
-    const result = await this.removeMemberUseCase.handle({
-      spaceId: spaceId as UUID,
-      userId: userId as UUID,
-      actorId: req.auth.subjectId as UUID,
-    });
-    return this.present(result);
-  }
-
   @Put('manager')
   @ApiOperation({ summary: 'Assign a manager to the space' })
   @ApiResponse({ status: 201, type: SpaceMembershipResponseDto })
@@ -97,6 +86,19 @@ export class SpaceMembershipController {
   async removeManager(@Param('spaceId') spaceId: string, @Req() req: AuthenticatedRequest) {
     const result = await this.removeManagerUseCase.handle({
       spaceId: spaceId as UUID,
+      actorId: req.auth.subjectId as UUID,
+    });
+    return this.present(result);
+  }
+
+  // Déclarée après DELETE manager : sinon « manager » serait pris pour un identifiant.
+  @Delete(':userId')
+  @ApiOperation({ summary: 'Remove a member from the space' })
+  @ApiResponse({ status: 200, type: SpaceMembershipResponseDto })
+  async remove(@Param('spaceId') spaceId: string, @Param('userId', ParseUUIDPipe) userId: string, @Req() req: AuthenticatedRequest) {
+    const result = await this.removeMemberUseCase.handle({
+      spaceId: spaceId as UUID,
+      userId: userId as UUID,
       actorId: req.auth.subjectId as UUID,
     });
     return this.present(result);
