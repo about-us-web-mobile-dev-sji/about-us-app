@@ -7,6 +7,7 @@ export interface CreateSpaceInput {
   parentId: UUID;
   name: string;
   description?: string | null;
+  langue?: string | null;
   memberDesignation?: MemberDesignation | null;
   actorId: UUID;
 }

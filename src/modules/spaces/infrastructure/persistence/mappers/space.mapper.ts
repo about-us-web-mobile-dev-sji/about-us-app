@@ -17,6 +17,7 @@ export class SpaceMapper {
       kind: entity.kind,
       name: entity.name,
       description: entity.description,
+      langue: entity.langue ?? 'fr',
       memberDesignation: entity.memberDesignationKey
         ? MemberDesignation.create(
             entity.memberDesignationKey,
@@ -46,6 +47,7 @@ export class SpaceMapper {
     entity.kind = primitives.kind;
     entity.name = primitives.name;
     entity.description = primitives.description;
+    entity.langue = primitives.langue ?? 'fr';
     entity.memberDesignationKey = primitives.memberDesignation?.key ?? null;
     entity.memberDesignationSingular = primitives.memberDesignation?.singular ?? null;
     entity.memberDesignationPlural = primitives.memberDesignation?.plural ?? null;
