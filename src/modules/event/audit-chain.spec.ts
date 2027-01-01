@@ -134,6 +134,9 @@ describe('AuditInterceptor', () => {
     const handler: CallHandler = { handle: () => of('ok') };
 
     expect(await firstValueFrom(interceptor.intercept(context(request({ method: 'GET' })), handler))).toBe('ok');
+    expect(
+      await firstValueFrom(interceptor.intercept(context(request({ path: '/auth/web/refresh' })), handler)),
+    ).toBe('ok');
     expect(record).not.toHaveBeenCalled();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await firstValueFrom(interceptor.intercept(context(request({})), handler))).toBe('ok');

@@ -15,6 +15,8 @@ import { EventLogService } from '../../application/services/event-log.service.js
 const MUTATIONS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 /** The Google web sign-in ends on a GET. */
 const SIGN_IN_GETS = new Set(['/auth/web/google/callback']);
+/** Silent token renewal happens on every page load: not an action, and it would flood the journal. */
+const NOT_AUDITED = new Set(['/auth/web/refresh', '/auth/mobile/refresh']);
 const NIL_UUID = '00000000-0000-0000-0000-000000000000' as UUID;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -36,6 +38,7 @@ export class AuditInterceptor implements NestInterceptor {
     if (context.getType() !== 'http') return next.handle();
     const req = context.switchToHttp().getRequest<AuditedRequest>();
     const res = context.switchToHttp().getResponse<Response>();
+    if (NOT_AUDITED.has(req.path)) return next.handle();
     if (!MUTATIONS.has(req.method) && !SIGN_IN_GETS.has(req.path)) return next.handle();
 
     const isSignIn = req.path.startsWith('/auth/');
