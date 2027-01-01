@@ -14,6 +14,7 @@ import { AddAuditChain1792000000000 } from './migrations/1792000000000-AddAuditC
 import { AddMediaSha2561792200000000 } from './migrations/1792200000000-AddMediaSha256.js';
 import { AddSpaceLanguage1792300000000 } from './migrations/1792300000000-AddSpaceLanguage.js';
 import { AddInvitationSpace1792400000000 } from './migrations/1792400000000-AddInvitationSpace.js';
+import { RepairSkippedColumns1792500000000 } from './migrations/1792500000000-RepairSkippedColumns.js';
 import { AddSchoolAllowedDomains1792100000000 } from './migrations/1792100000000-AddSchoolAllowedDomains.js';
 
 /** Applied in order at start-up, before any query (and before synchronize). */
@@ -30,6 +31,7 @@ const MIGRATIONS = [
   AddMediaSha2561792200000000,
   AddSpaceLanguage1792300000000,
   AddInvitationSpace1792400000000,
+  RepairSkippedColumns1792500000000,
 ];
 
 @Module({
