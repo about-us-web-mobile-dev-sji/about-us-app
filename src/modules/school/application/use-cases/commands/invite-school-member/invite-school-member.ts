@@ -79,6 +79,12 @@ export class InviteSchoolMemberUseCase {
 
     // Refuse people who already are, or can no longer be, members.
     const invitee = await this.users.notificationRecipientByEmail(email);
+    // The platform administrator already sees every school: it is never invited.
+    if (invitee && (await this.users.requiresPasswordAuthentication(invitee.id))) {
+      throw new SchoolMembershipActionForbiddenException(
+        'The platform administrator cannot be invited into a school',
+      );
+    }
     const existing = invitee
       ? schoolMemberships.find((m) => m.userId === invitee.id)
       : undefined;
@@ -117,8 +123,10 @@ export class InviteSchoolMemberUseCase {
       input.schoolId,
       email,
     );
+    // Only the invitation for the same space (or the school itself) is replaced:
+    // two managers may invite the same person into two spaces.
     for (const old of previous) {
-      if (old.id !== saved.id) {
+      if (old.id !== saved.id && (old.spaceId ?? null) === (saved.spaceId ?? null)) {
         old.cancel();
         await this.invitations.save(old);
       }

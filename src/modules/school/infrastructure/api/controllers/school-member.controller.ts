@@ -83,6 +83,7 @@ export class SchoolMemberController {
       schoolId,
       memberUserId,
       performedBy,
+      platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
     });
     const users = await this.directory.summaries(MembershipResponse.userIdsOf(output.membership));
     return MembershipResponse.fromOutput(output.membership, users);
@@ -103,6 +104,7 @@ export class SchoolMemberController {
       schoolId,
       memberUserId,
       performedBy,
+      platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
     });
     const users = await this.directory.summaries(MembershipResponse.userIdsOf(output.membership));
     return MembershipResponse.fromOutput(output.membership, users);
@@ -123,6 +125,7 @@ export class SchoolMemberController {
       schoolId,
       memberUserId,
       performedBy,
+      platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
     });
     const users = await this.directory.summaries(MembershipResponse.userIdsOf(output.membership));
     return MembershipResponse.fromOutput(output.membership, users);
