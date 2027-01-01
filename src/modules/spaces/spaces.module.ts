@@ -49,6 +49,7 @@ import {
 import { SpaceAuthorizationGatewayImpl } from './infrastructure/services/space-authorization.gateway.js';
 import { UserAccountService } from '../user/application/user-account.service.js';
 import { APP_FILTER } from '@nestjs/core';
+import { ReadableSpacesResolver } from './application/services/readable-spaces.resolver.js';
 import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filter.js';
 
 @Module({
@@ -70,8 +71,11 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     GetSchoolTreeUseCase,
     SPACE_REPOSITORY,
     SPACE_MEMBERSHIP_REPOSITORY,
+    SPACE_AUTHORIZATION_GATEWAY,
+    ReadableSpacesResolver,
   ],
   providers: [
+    ReadableSpacesResolver,
     {
       provide: SPACE_REPOSITORY,
       useFactory: (repo: Repository<SpaceEntity>) =>

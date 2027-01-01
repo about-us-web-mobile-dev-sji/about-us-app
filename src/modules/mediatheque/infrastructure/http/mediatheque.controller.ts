@@ -25,6 +25,8 @@ import { DeleteMedia } from '../../application/use-cases/commands/delete-media/d
 import { ImportFromUrl } from '../../application/use-cases/commands/import-from-url/import-from-url.js';
 import { ImportLocal } from '../../application/use-cases/commands/import-local/import-local.js';
 import { RequestPresignedUrl } from '../../application/use-cases/commands/request-presigned-url/request-presigned-url.js';
+import { MediaAccessPolicy } from '../../application/services/media-access.policy.js';
+import type { MediaActor } from '../../application/gateways/i-space-access.gateway.js';
 import { ListRessources } from '../../application/use-cases/queries/list-ressources/list-ressources.js';
 import { ConfirmUploadDto } from './dto/confirm-upload.dto.js';
 import { ImportFromUrlDto } from './dto/import-from-url.dto.js';
@@ -50,7 +52,12 @@ export class MediathequeController {
     private readonly deleteMedia: DeleteMedia,
     private readonly listRessources: ListRessources,
     private readonly config: ConfigService,
+    private readonly access: MediaAccessPolicy,
   ) {}
+
+  private actor(req: AuthenticatedRequest): MediaActor {
+    return { id: req.auth.user.id as UUID, globalRole: req.auth.user.globalRole };
+  }
 
   private mutation(req: AuthenticatedRequest) {
     if (req.cookies?.access_token) {
@@ -59,37 +66,42 @@ export class MediathequeController {
   }
 
   @Get()
-  list(@Query() query: ListRessourcesDto) {
+  async list(@Req() req: AuthenticatedRequest, @Query() query: ListRessourcesDto) {
+    await this.access.assertCanRead(this.actor(req), query.espaceId);
     return this.listRessources.handle(query);
   }
 
   @Post('presign')
-  requestUploadUrl(
+  async requestUploadUrl(
     @Req() req: AuthenticatedRequest,
     @Body() body: RequestPresignedUrlDto,
   ) {
     this.mutation(req);
+    await this.access.assertCanWrite(this.actor(req), body.espaceId);
     return this.requestPresignedUrl.handle(body);
   }
 
   @Post('confirm')
-  confirm(@Req() req: AuthenticatedRequest, @Body() body: ConfirmUploadDto) {
+  async confirm(@Req() req: AuthenticatedRequest, @Body() body: ConfirmUploadDto) {
     this.mutation(req);
+    await this.access.assertCanConfirm(this.actor(req), body.key);
     return this.confirmUpload.handle(body);
   }
 
   @Post('import-url')
-  importUrl(@Req() req: AuthenticatedRequest, @Body() body: ImportFromUrlDto) {
+  async importUrl(@Req() req: AuthenticatedRequest, @Body() body: ImportFromUrlDto) {
     this.mutation(req);
+    await this.access.assertCanWrite(this.actor(req), body.espaceId);
     return this.importFromUrl.handle(body);
   }
 
   @Post('import-local')
-  importLocalFile(
+  async importLocalFile(
     @Req() req: AuthenticatedRequest,
     @Body() body: ImportLocalDto,
   ) {
     this.mutation(req);
+    await this.access.assertCanWrite(this.actor(req), body.espaceId);
     return this.importLocal.handle(body);
   }
 
@@ -100,6 +112,7 @@ export class MediathequeController {
     @Param('id', new ParseUUIDPipe()) id: UUID,
   ) {
     this.mutation(req);
+    await this.access.assertCanDelete(this.actor(req), id);
     await this.deleteMedia.handle({ id });
   }
 }
