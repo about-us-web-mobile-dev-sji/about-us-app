@@ -122,7 +122,7 @@ describe('DeleteMedia', () => {
     version: '1',
     createdAt: new Date(),
   };
-  const indexer = () => ({ notifyResource: vi.fn(), removeResource: vi.fn() });
+  const indexer = () => ({ notifyResource: vi.fn(), removeResource: vi.fn(), statuses: vi.fn(async () => new Map()) });
 
   it('removes a resource from the RAG index, then soft-deletes it', async () => {
     const id = randomUUID();

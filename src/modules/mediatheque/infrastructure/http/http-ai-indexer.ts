@@ -1,6 +1,7 @@
 import { BadGatewayException, Logger } from '@nestjs/common';
 import type { UUID } from 'node:crypto';
 import type {
+  IndexingStatus,
   AiIndexerGateway,
   AiResourceIndexRequest,
 } from '../../application/gateways/i-ai-indexer.gateway.js';
@@ -79,5 +80,37 @@ export class HttpAiIndexer implements AiIndexerGateway {
       // let the chat keep citing it.
       throw new BadGatewayException('AI service could not remove the document from the index');
     }
+  }
+
+  async statuses(resourceIds: UUID[]): Promise<Map<UUID, IndexingStatus>> {
+    const result = new Map<UUID, IndexingStatus>();
+    if (!this.config.enabled || resourceIds.length === 0) return result;
+
+    // The AI service accepts at most 200 ids per call.
+    for (let start = 0; start < resourceIds.length; start += 200) {
+      const chunk = resourceIds.slice(start, start + 200);
+      try {
+        const response = await fetch(`${this.config.baseUrl}/internal/resources/statuses`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${this.config.internalToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ resourceIds: chunk }),
+          signal: AbortSignal.timeout(this.config.timeoutMs),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const body = (await response.json()) as { statuses?: Record<string, IndexingStatus> };
+        for (const [id, status] of Object.entries(body.statuses ?? {})) {
+          result.set(id as UUID, status);
+        }
+      } catch (error) {
+        // Listing documents must not fail because the AI service is down.
+        this.logger.warn(
+          `Could not read indexing statuses: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    return result;
   }
 }
