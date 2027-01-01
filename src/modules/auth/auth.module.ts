@@ -1,3 +1,4 @@
+import { APP_GUARD } from '@nestjs/core';
 import { ChangePassword } from './application/use-cases/commands/change-password/change-password.js';
 import {
   PASSWORD_CHANGE,
@@ -176,6 +177,8 @@ import { SignUpPolicyRegistry } from './infrastructure/services/sign-up-policy.r
     },
     { provide: GOOGLE_TOKEN_VERIFIER, useExisting: GoogleTokenVerifier },
     AuthGuard,
+    // Every route requires authentication unless marked @Public().
+    { provide: APP_GUARD, useExisting: AuthGuard },
     WebSessionCookies,
     {
       provide: GoogleTokenVerifier,

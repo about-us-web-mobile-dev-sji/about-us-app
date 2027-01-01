@@ -1,3 +1,7 @@
+import { UseGuards } from '@nestjs/common';
+import { RolesGuard } from '../../../../auth/infrastructure/api/guard/roles.guard.js';
+import { Roles } from '../../../../auth/infrastructure/api/decorators/roles.decorator.js';
+import { GlobalRole } from '../../../../user/domain/enum/global-role.enum.js';
 import {
   BadRequestException,
   Controller,
@@ -18,6 +22,9 @@ import {
 import { EventLogResponseMapper } from '../dto/responses/event-log.response.js';
 import { UserDirectory } from '../../../../user/application/user-directory.js';
 
+// Platform administration only (the global AuthGuard authenticates first).
+@UseGuards(RolesGuard)
+@Roles(GlobalRole.SUPER_ADMIN)
 @Controller('event-logs')
 export class EventLogController {
   constructor(
