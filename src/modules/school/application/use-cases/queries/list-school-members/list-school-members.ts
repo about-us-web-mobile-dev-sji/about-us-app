@@ -28,7 +28,7 @@ export class ListSchoolMembersUseCase {
 
     // The administrator sees every member in detail; a member sees the
     // other active members only.
-    const actor = { userId: input.performedBy };
+    const actor = { userId: input.performedBy, platformAdmin: input.platformAdmin };
     const full = await this.authorization.isSchoolAdmin(actor, input.schoolId);
     if (!full && !(await this.authorization.isActiveMember(actor, input.schoolId))) {
       throw new SchoolMembershipActionForbiddenException();
