@@ -45,6 +45,7 @@ export class SchoolInvitationController {
       schoolId: id,
       token: dto.token,
       userId,
+      platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
     });
     const users = await this.directory.summaries(AcceptInvitationResponse.userIdsOf(output));
     return AcceptInvitationResponse.fromOutput(output, users);

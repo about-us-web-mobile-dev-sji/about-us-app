@@ -147,6 +147,14 @@ export class School {
   }
 
   /** True when the school restricts nothing, or the email belongs to an allowed domain. */
+  /**
+   * True when the school declares allowed domains and the address belongs to one:
+   * such a person may sign up alone and joins the school as a member.
+   */
+  admitsByDomain(email: string): boolean {
+    return (this.props.allowedDomains ?? []).length > 0 && this.acceptsEmail(email);
+  }
+
   acceptsEmail(email: string): boolean {
     const domains = this.props.allowedDomains ?? [];
     if (domains.length === 0) return true;

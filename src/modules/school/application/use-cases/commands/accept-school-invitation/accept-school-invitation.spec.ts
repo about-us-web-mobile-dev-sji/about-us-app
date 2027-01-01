@@ -156,7 +156,7 @@ describe('AcceptSchoolInvitation', () => {
     expect(created.grantedBy).toBe(inviterId);
     expect(ctx.memberships()).toHaveLength(1);
     expect(ctx.invitations()[0].status).toBe(InvitationStatus.ACCEPTED);
-    expect(ctx.emitter.emit).toHaveBeenCalledTimes(1);
+    expect(ctx.emitter.emit).toHaveBeenCalledTimes(2);
     expect(ctx.emitter.emit).toHaveBeenCalledWith(
       'invitation.accepted',
       expect.objectContaining({
@@ -184,6 +184,24 @@ describe('AcceptSchoolInvitation', () => {
       'invitation.accepted',
       expect.objectContaining({ spaceId: 'space-1', adminUserId: invitedUserId, inviterId }),
     );
+  });
+
+  it('tells the spaces module that the invitee joined, to add it to the root space', async () => {
+    const { invitation, token } = issue();
+    const ctx = setup({ invitations: [invitation] });
+    await ctx.useCase.handle({ schoolId, token, userId: invitedUserId });
+    expect(ctx.emitter.emit).toHaveBeenCalledWith(
+      'school.member.joined',
+      expect.objectContaining({ schoolId, userId: invitedUserId, grantedBy: inviterId }),
+    );
+  });
+
+  it('never lets the platform administrator join a school', async () => {
+    const { invitation, token } = issue();
+    const ctx = setup({ invitations: [invitation] });
+    await expect(
+      ctx.useCase.handle({ schoolId, token, userId: invitedUserId, platformAdmin: true }),
+    ).rejects.toBeInstanceOf(SchoolMembershipActionForbiddenException);
   });
 
   it('matches the invited email case-insensitively', async () => {
@@ -263,7 +281,7 @@ describe('AcceptSchoolInvitation', () => {
     await expect(
       ctx.useCase.handle({ schoolId, token, userId: invitedUserId }),
     ).rejects.toBeInstanceOf(SchoolInvitationInvalidException);
-    expect(ctx.emitter.emit).toHaveBeenCalledTimes(1);
+    expect(ctx.emitter.emit).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a valid token presented by an account with another email', async () => {

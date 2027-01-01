@@ -55,7 +55,9 @@ export class InviteSchoolMemberUseCase {
       );
     }
 
-    if (!school.acceptsEmail(email)) {
+    // An address outside the allowed domains (parent, speaker) may only be invited
+    // by the school administrator or the platform administrator, not a space manager.
+    if (input.spaceManager && !school.acceptsEmail(email)) {
       throw new SchoolEmailDomainNotAllowedException();
     }
 

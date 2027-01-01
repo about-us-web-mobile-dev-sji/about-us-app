@@ -37,6 +37,7 @@ import { SchoolInvitationController } from './infrastructure/api/controllers/sch
 import { SchoolMemberController } from './infrastructure/api/controllers/school-member.controller.js';
 import { SpacesModule } from '../spaces/spaces.module.js';
 import { InvitationSignUpPolicy } from './infrastructure/auth/invitation-sign-up-policy.js';
+import { JoinSchoolsByDomainUseCase } from './application/use-cases/commands/join-schools-by-domain/join-schools-by-domain.js';
 import {
   SPACE_REPOSITORY,
   type SpaceRepository,
@@ -63,6 +64,15 @@ import {
   ],
   providers: [
     InvitationSignUpPolicy,
+    {
+      provide: JoinSchoolsByDomainUseCase,
+      useFactory: (
+        schools: SchoolRepository,
+        memberships: SchoolMembershipRepository,
+        eventEmitter: EventEmitter2,
+      ) => new JoinSchoolsByDomainUseCase(schools, memberships, eventEmitter),
+      inject: [SCHOOL_REPOSITORY, SCHOOL_MEMBERSHIP_REPOSITORY, EventEmitter2],
+    },
     {
       provide: SCHOOL_REPOSITORY,
       useFactory: (repo: Repository<SchoolEntity>) => new TypeormSchoolRepository(repo),
