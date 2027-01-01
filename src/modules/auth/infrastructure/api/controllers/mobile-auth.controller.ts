@@ -1,3 +1,4 @@
+import { RateLimit } from '../../../../../shared/infrastructure/http/rate-limit.js';
 import { Public } from '../decorators/public.decorator.js';
 import {
   Body,
@@ -38,6 +39,8 @@ export class MobileAuthController {
   ) {}
 
 
+  // Freine le test de mots de passe en rafale : 10 essais par quart d'heure et par IP.
+  @RateLimit({ limit: 10, windowMs: 15 * 60_000 })
   @Post('login/email')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -50,6 +53,8 @@ export class MobileAuthController {
   }
 
 
+  // Freine le test de mots de passe en rafale : 10 essais par quart d'heure et par IP.
+  @RateLimit({ limit: 10, windowMs: 15 * 60_000 })
   @Post('login/google')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')

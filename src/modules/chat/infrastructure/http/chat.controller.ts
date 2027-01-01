@@ -1,3 +1,4 @@
+import { RateLimit } from '../../../../shared/infrastructure/http/rate-limit.js';
 import {
   Body,
   Controller,
@@ -70,6 +71,8 @@ export class ChatController {
   }
 
   /** Asks the assistant; the exchange is recorded in a conversation (new or given). */
+  // Chaque question coûte un appel au modèle : 20 par minute et par utilisateur.
+  @RateLimit({ limit: 20, windowMs: 60_000 })
   @Post()
   @HttpCode(HttpStatus.OK)
   chat(@Req() req: AuthenticatedRequest, @Body() body: ChatRequestDto) {

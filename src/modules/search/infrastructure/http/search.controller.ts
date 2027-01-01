@@ -1,3 +1,4 @@
+import { RateLimit } from '../../../../shared/infrastructure/http/rate-limit.js';
 import { Controller, Get, Query, Req, UsePipes, ValidationPipe } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
@@ -34,6 +35,7 @@ export class SearchQueryDto {
 export class SearchController {
   constructor(private readonly searchCorpus: SearchCorpus) {}
 
+  @RateLimit({ limit: 60, windowMs: 60_000 })
   @Get()
   search(@Req() req: AuthenticatedRequest, @Query() query: SearchQueryDto) {
     return this.searchCorpus.handle(

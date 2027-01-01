@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
-import { json, urlencoded } from 'express';
 import cookieParser from 'cookie-parser';
 import { AppModule, ObserveInstrument } from './app.module.js';
+import { registerBodyParsers } from './shared/infrastructure/http/body-limits.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -9,9 +9,7 @@ async function bootstrap() {
     bodyParser: false,
   });
 
-  // Import local (base64) peut atteindre ~20 Mo de fichier brut.
-  app.use(json({ limit: '28mb' }));
-  app.use(urlencoded({ extended: true, limit: '28mb' }));
+  registerBodyParsers(app);
   app.use(cookieParser());
   app.enableShutdownHooks();
 
