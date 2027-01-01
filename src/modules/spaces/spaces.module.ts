@@ -7,6 +7,11 @@ import { DatabaseModule } from '../../shared/infrastructure/database/database.mo
 import { SpaceEntity } from './infrastructure/persistence/typeorm/space.entity.js';
 import { SpaceMembershipEntity } from './infrastructure/persistence/typeorm/space-membership.entity.js';
 import { TypeormSpaceRepository } from './infrastructure/persistence/typeorm-space.repository.js';
+import { TypeormSpaceTreeTransaction } from './infrastructure/persistence/typeorm-space-tree-transaction.js';
+import {
+  SPACE_TREE_TRANSACTION,
+  type SpaceTreeTransaction,
+} from './application/ports/space-tree-transaction.js';
 import { TypeormSpaceMembershipRepository } from './infrastructure/persistence/typeorm-space-membership.repository.js';
 import { EnsureSchoolRootUseCase } from './application/use-cases/commands/ensure-school-root/ensure-school-root.js';
 import { CreateSpaceUseCase } from './application/use-cases/commands/create-space/create-space.js';
@@ -91,6 +96,11 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     ReadableSpacesResolver,
     {
+      provide: SPACE_TREE_TRANSACTION,
+      useFactory: (dataSource: DataSource) => new TypeormSpaceTreeTransaction(dataSource),
+      inject: [DataSource],
+    },
+    {
       provide: SPACE_REPOSITORY,
       useFactory: (repo: Repository<SpaceEntity>) =>
         new TypeormSpaceRepository(repo),
@@ -141,15 +151,15 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: InsertParentUseCase,
-      useFactory: (spaces: SpaceRepository, auth: SpaceAuthorizationGateway, dataSource: DataSource) =>
-        new InsertParentUseCase(spaces, auth, dataSource),
-      inject: [SPACE_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY, DataSource],
+      useFactory: (auth: SpaceAuthorizationGateway, tree: SpaceTreeTransaction) =>
+        new InsertParentUseCase(auth, tree),
+      inject: [SPACE_AUTHORIZATION_GATEWAY, SPACE_TREE_TRANSACTION],
     },
     {
       provide: MoveSpaceUseCase,
-      useFactory: (spaces: SpaceRepository, auth: SpaceAuthorizationGateway, dataSource: DataSource) =>
-        new MoveSpaceUseCase(spaces, auth, dataSource),
-      inject: [SPACE_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY, DataSource],
+      useFactory: (auth: SpaceAuthorizationGateway, tree: SpaceTreeTransaction) =>
+        new MoveSpaceUseCase(auth, tree),
+      inject: [SPACE_AUTHORIZATION_GATEWAY, SPACE_TREE_TRANSACTION],
     },
     {
       provide: ArchiveSpaceUseCase,
@@ -165,13 +175,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: DeleteSpaceUseCase,
-      useFactory: (
-        spaces: SpaceRepository,
-        memberships: SpaceMembershipRepository,
-        auth: SpaceAuthorizationGateway,
-        dataSource: DataSource,
-      ) => new DeleteSpaceUseCase(spaces, memberships, auth, dataSource),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY, DataSource],
+      useFactory: (auth: SpaceAuthorizationGateway, tree: SpaceTreeTransaction) =>
+        new DeleteSpaceUseCase(auth, tree),
+      inject: [SPACE_AUTHORIZATION_GATEWAY, SPACE_TREE_TRANSACTION],
     },
     {
       provide: AddMemberUseCase,
