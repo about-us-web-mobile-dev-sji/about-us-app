@@ -1,4 +1,5 @@
 import { SpaceMembership } from '../../../../domain/entities/space-membership.js';
+import { SpaceMembershipRole } from '../../../../domain/enums/space-membership-role.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
@@ -34,7 +35,7 @@ export class AddMemberUseCase {
     }
 
     // 4. Si c'est un manager, vérifier l'unicité
-    if (input.role === 'MANAGER') {
+    if (input.role === SpaceMembershipRole.MANAGER) {
       const currentManager = await this.memberships.findDirectManager(space.id!);
       if (currentManager) {
         throw new SpaceManagerAlreadyAssignedException(space.id!);
@@ -44,7 +45,9 @@ export class AddMemberUseCase {
     // 5. Si membership existe mais est REMOVED, le réactiver
     if (existing && existing.isRemoved()) {
       existing.reactivate(input.actorId);
-      existing.promoteToManager(); // If role is MANAGER
+      // Le rôle demandé s'applique, pas celui d'avant le retrait.
+      if (input.role === SpaceMembershipRole.MANAGER) existing.promoteToManager();
+      else existing.demoteToMember();
       const saved = await this.memberships.save(existing);
       return this.toOutput(saved);
     }
