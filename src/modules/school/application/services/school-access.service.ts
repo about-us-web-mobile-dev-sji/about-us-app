@@ -1,3 +1,4 @@
+import type { UUID } from 'node:crypto';
 import { MembershipStatus } from '../../domain/enums/membership-status.enum.js';
 import { SchoolStatus } from '../../domain/enums/school-status.enum.js';
 import type { SchoolMembershipRepository } from '../../domain/repositories/i-school-membership.repository.js';
@@ -55,5 +56,13 @@ export class SchoolAccessService {
   async isActiveMember(userId: string, schoolId: string): Promise<boolean> {
     const membership = await this.memberships.findBySchoolAndUser(schoolId, userId);
     return membership?.status === MembershipStatus.ACTIVE;
+  }
+
+  /**
+   * True when the content of the school may still be changed: only an ACTIVE school.
+   * A BLOCKED school stays readable but read-only; other statuses are closed.
+   */
+  async isSchoolWritable(schoolId: string): Promise<boolean> {
+    return (await this.schools.findById(schoolId as UUID))?.status === SchoolStatus.ACTIVE;
   }
 }

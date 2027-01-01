@@ -21,4 +21,8 @@ export class SchoolMembershipGatewayImpl implements SchoolMembershipGateway {
   administeredSchoolIds(userId: UUID): Promise<string[]> {
     return this.schools.administeredSchoolIds(userId);
   }
+
+  isSchoolWritable(schoolId: UUID): Promise<boolean> {
+    return this.schools.isSchoolWritable(schoolId);
+  }
 }

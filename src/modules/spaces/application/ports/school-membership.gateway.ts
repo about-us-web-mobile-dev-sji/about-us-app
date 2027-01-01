@@ -11,4 +11,6 @@ export interface SchoolMembershipGateway {
   /** True when the user is the active administrator of the school: it manages the whole tree. */
   isSchoolAdmin(userId: UUID, schoolId: UUID): Promise<boolean>;
   administeredSchoolIds(userId: UUID): Promise<string[]>;
+  /** False for a school whose content is frozen (BLOCKED, or not active): read-only. */
+  isSchoolWritable(schoolId: UUID): Promise<boolean>;
 }
