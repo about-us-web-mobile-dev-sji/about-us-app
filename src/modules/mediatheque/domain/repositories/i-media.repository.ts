@@ -14,5 +14,6 @@ export interface MediaRepository {
     espaceId: UUID,
     search?: string,
   ): Promise<MediaAggregate[]>;
-  deleteById(id: UUID): Promise<boolean>;
+  /** Marks the media deleted; it then disappears from every query. */
+  softDeleteById(id: UUID): Promise<boolean>;
 }

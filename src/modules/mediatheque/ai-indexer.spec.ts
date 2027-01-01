@@ -153,9 +153,44 @@ describe('HttpAiIndexer', () => {
   });
 });
 
+describe('HttpAiIndexer.removeResource', () => {
+  const enabled = () =>
+    new HttpAiIndexer(
+      aiServiceConfig({
+        AI_SERVICE_URL: 'http://localhost:8000',
+        AI_SERVICE_INTERNAL_TOKEN: 'test-internal-token-0123456789',
+      }),
+    );
+
+  it('sends DELETE /internal/resources/:id with the internal Bearer token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+    const resourceId = randomUUID();
+
+    await enabled().removeResource(resourceId);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`http://localhost:8000/internal/resources/${resourceId}`);
+    expect(init.method).toBe('DELETE');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer test-internal-token-0123456789' });
+  });
+
+  it('throws when the AI service refuses, and does nothing when disabled', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500, text: async () => 'boom' });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(enabled().removeResource(randomUUID())).rejects.toThrow(/could not remove/);
+
+    fetchMock.mockClear();
+    await new HttpAiIndexer(aiServiceConfig({})).removeResource(randomUUID());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('ResourceIndexNotifier', () => {
   it('skips medias without an espaceId', async () => {
-    const gateway = { notifyResource: vi.fn() };
+    const gateway = { notifyResource: vi.fn(), removeResource: vi.fn() };
     await new ResourceIndexNotifier(gateway).notifyNewDocument(
       Media.reconstitute({
         id: randomUUID(),
@@ -173,7 +208,7 @@ describe('ResourceIndexNotifier', () => {
   });
 
   it('converts a string version to a positive integer', async () => {
-    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined) };
+    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined), removeResource: vi.fn() };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({
       id: randomUUID(),
@@ -199,6 +234,7 @@ describe('ResourceIndexNotifier', () => {
       .mockImplementation(() => {});
     const gateway = {
       notifyResource: vi.fn().mockRejectedValue(new Error('HTTP 503')),
+      removeResource: vi.fn(),
     };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({

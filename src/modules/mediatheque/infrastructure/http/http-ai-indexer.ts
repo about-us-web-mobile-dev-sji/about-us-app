@@ -1,4 +1,5 @@
-import { Logger } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
+import type { UUID } from 'node:crypto';
 import type {
   AiIndexerGateway,
   AiResourceIndexRequest,
@@ -52,5 +53,31 @@ export class HttpAiIndexer implements AiIndexerGateway {
     this.logger.log(
       `AI service indexing ${receipt?.status ?? 'accepted'} for resource ${request.resourceId} v${request.version}`,
     );
+  }
+
+  async removeResource(resourceId: UUID): Promise<void> {
+    if (!this.config.enabled) {
+      // Nothing was sent to the AI service, so nothing is indexed.
+      return;
+    }
+
+    const response = await fetch(
+      `${this.config.baseUrl}/internal/resources/${encodeURIComponent(resourceId)}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${this.config.internalToken}` },
+        signal: AbortSignal.timeout(this.config.timeoutMs),
+      },
+    );
+
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => '')).slice(0, 300);
+      this.logger.error(
+        `AI service refused to remove resource ${resourceId} (HTTP ${response.status})${detail ? `: ${detail}` : ''}`,
+      );
+      // The media is kept: deleting it while its passages stay indexed would
+      // let the chat keep citing it.
+      throw new BadGatewayException('AI service could not remove the document from the index');
+    }
   }
 }
