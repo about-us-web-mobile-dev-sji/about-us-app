@@ -34,34 +34,26 @@ export class ReadableSpacesResolver {
    * écoles où l'utilisateur n'est pas membre ACTIVE ou dont l'école est désactivée.
    */
   async resolve(userId: UUID, globalRole: GlobalRole): Promise<UUID[]> {
-    const allSpaces = await this.spaces.findAll();
-    if (globalRole === GlobalRole.SUPER_ADMIN) {
-      return allSpaces.filter(isReadable).map((space) => space.id!);
-    }
+    if (globalRole === GlobalRole.SUPER_ADMIN) return this.spaces.findReadableIds();
 
-    const activeMemberships = (await this.memberships.findMembershipsByUser(userId))
-      .filter((membership) => membership.isActive());
-    if (activeMemberships.length === 0) return [];
+    const memberSpaceIds = (await this.memberships.findMembershipsByUser(userId))
+      .filter((membership) => membership.isActive())
+      .map((membership) => membership.spaceId);
+    if (memberSpaceIds.length === 0) return [];
 
     const readableSchools = await this.schools.readableSchoolIds(userId);
     if (readableSchools.size === 0) return [];
 
-    const byId = new Map<string, Space>(
-      allSpaces.map((space) => [space.id as string, space]),
+    // Le path contient les identifiants de la racine jusqu'à l'espace lui-même :
+    // deux requêtes ciblées suffisent, sans charger toute la table des espaces.
+    const memberSpaces = (await this.spaces.findByIds(memberSpaceIds)).filter(
+      (space) => isReadable(space) && readableSchools.has(space.schoolId),
     );
-
-    const allowed = new Set<UUID>();
-    for (const membership of activeMemberships) {
-      const space = byId.get(membership.spaceId);
-      if (!space || !isReadable(space) || !readableSchools.has(space.schoolId)) continue;
-
-      // Le path contient les identifiants de la racine jusqu'à l'espace lui-même.
-      for (const segment of space.path.value.split('/').filter(Boolean)) {
-        const ancestor = byId.get(segment);
-        if (ancestor && isReadable(ancestor)) allowed.add(ancestor.id!);
-      }
-    }
-    return [...allowed];
+    const ancestorIds = memberSpaces.flatMap(
+      (space) => space.path.value.split('/').filter(Boolean) as UUID[],
+    );
+    const ancestors = await this.spaces.findByIds(ancestorIds);
+    return ancestors.filter(isReadable).map((space) => space.id!);
   }
 }
 
