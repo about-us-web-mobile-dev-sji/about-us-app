@@ -123,6 +123,7 @@ function fakeScopeRepository(activeSpaceIds: UUID[]) {
     isActiveMember: vi.fn(async () => true),
     isSchoolAdmin: vi.fn(async () => false),
     administeredSchoolIds: vi.fn(async () => []),
+    isSchoolWritable: vi.fn(async () => true),
   };
   return {
     spaces: spaces as SpaceRepository,

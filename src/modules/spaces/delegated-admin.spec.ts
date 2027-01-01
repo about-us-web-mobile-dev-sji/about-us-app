@@ -44,6 +44,7 @@ const schools: SchoolMembershipGateway = {
   isActiveMember: vi.fn(async (userId: UUID, schoolId: UUID) => schoolId === SCHOOL && userId !== FORMER_MANAGER),
   isSchoolAdmin: vi.fn(async (userId: UUID, schoolId: UUID) => userId === ADMIN && schoolId === SCHOOL),
   administeredSchoolIds: vi.fn(async (userId: UUID) => (userId === ADMIN ? [SCHOOL] : [])),
+  isSchoolWritable: vi.fn(async () => true),
 };
 
 const memberships = {
@@ -107,5 +108,17 @@ describe('Délégation de l’administration (§4.5)', () => {
     expect((await realCanManage.handle(MANAGER, childWithId.id!)).canManage).toBe(true);
     expect((await realCanManage.handle(FORMER_MANAGER, childWithId.id!)).canManage).toBe(false);
     expect(await access.managedSpaces(actor(FORMER_MANAGER))).toEqual([]);
+  });
+
+  it('une école bloquée est en lecture seule pour son administrateur et ses gérants, pas pour le super-administrateur', async () => {
+    vi.mocked(schools.isSchoolWritable).mockResolvedValue(false);
+    try {
+      expect(await authorization.canManageSpace(ADMIN, root.id!)).toBe(false);
+      expect(await authorization.canManageSpace(MANAGER, childWithId.id!)).toBe(false);
+      vi.mocked(users.authenticationProfile).mockResolvedValueOnce({ globalRole: GlobalRole.SUPER_ADMIN } as never);
+      expect(await authorization.canManageSpace(ADMIN, root.id!)).toBe(true);
+    } finally {
+      vi.mocked(schools.isSchoolWritable).mockResolvedValue(true);
+    }
   });
 });

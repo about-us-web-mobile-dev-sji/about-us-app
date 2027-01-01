@@ -26,6 +26,7 @@ function build(isActiveMember: boolean) {
     isActiveMember: vi.fn(async () => isActiveMember),
     isSchoolAdmin: vi.fn(async () => false),
     administeredSchoolIds: vi.fn(async () => []),
+    isSchoolWritable: vi.fn(async () => true),
   };
   return { useCase: new AddMemberUseCase(spaces, memberships, auth, schools), memberships, schools };
 }
