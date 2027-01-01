@@ -18,6 +18,15 @@ export interface PersistMediaInput {
   espaceId?: UUID;
 }
 
+export interface StoredFile {
+  nom: string;
+  url: string;
+  taille: number;
+  typeFichier: string;
+  categorie: MediaCategorie;
+  storageKey: string;
+}
+
 export interface PersistMediaOutput {
   id: UUID;
   nom: string;
@@ -45,7 +54,11 @@ export class MediaPersistenceService {
     private readonly notifier: ResourceIndexNotifier,
   ) {}
 
-  async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {
+  /**
+   * Validates a file (name, size, category vs MIME type) and uploads it.
+   * Used for a new media and for a new version of an existing one.
+   */
+  async store(input: PersistMediaInput): Promise<StoredFile> {
     const nom = input.nom?.trim();
     if (!nom) throw new InvalidMediaException('nom is required');
     if (!input.body?.byteLength) {
@@ -61,33 +74,27 @@ export class MediaPersistenceService {
 
     const mimeType = input.mimeType.trim().toLowerCase();
     const ext = extensionFor(mimeType, input.fileName);
-    const body = input.body;
-
     const safeNom = nom.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'media';
     const key = input.espaceId
       ? `espaces/${input.espaceId}/${randomUUID()}-${safeNom}.${ext}`
       : `medias/${randomUUID()}-${safeNom}.${ext}`;
 
-    await this.storage.putObject({ key, mimeType, body });
+    await this.storage.putObject({ key, mimeType, body: input.body });
+    return {
+      nom,
+      url: this.storage.publicUrl(key),
+      taille: input.body.byteLength,
+      typeFichier: mimeType,
+      categorie: input.categorie,
+      storageKey: key,
+    };
+  }
 
+  async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {
+    const stored = await this.store(input);
     const media = input.espaceId
-      ? Ressource.create({
-          nom,
-          url: this.storage.publicUrl(key),
-          taille: body.byteLength,
-          typeFichier: mimeType,
-          categorie: input.categorie,
-          storageKey: key,
-          espaceId: input.espaceId,
-        })
-      : Media.create({
-          nom,
-          url: this.storage.publicUrl(key),
-          taille: body.byteLength,
-          typeFichier: mimeType,
-          categorie: input.categorie,
-          storageKey: key,
-        });
+      ? Ressource.create({ ...stored, espaceId: input.espaceId })
+      : Media.create(stored);
 
     const saved = await this.medias.save(media);
     const p = saved.toPrimitives();

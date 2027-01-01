@@ -71,6 +71,23 @@ export class Media {
     return this.props.createdAt;
   }
 
+  /**
+   * Replaces the stored file by a new version of the same document
+   * (cahier des charges §4.1): same id, version + 1.
+   */
+  replaceFile(file: {
+    nom: string;
+    url: string;
+    taille: number;
+    typeFichier: string;
+    categorie: MediaCategorie;
+    storageKey: string;
+  }): void {
+    const current = Number(this.props.version);
+    const next = Number.isSafeInteger(current) && current > 0 ? current + 1 : 2;
+    this.props = { ...this.props, ...file, version: String(next) };
+  }
+
   toPrimitives(): MediaProps {
     return structuredClone(this.props);
   }
