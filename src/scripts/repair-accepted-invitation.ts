@@ -85,13 +85,20 @@ type Plan =
 class Refusal extends Error {}
 
 function parseArgs(argv: string[]): Options {
-  const options: Options = { email: null, invitationId: null, apply: false, notify: false };
+  const options: Options = {
+    email: null,
+    invitationId: null,
+    apply: false,
+    notify: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--apply') options.apply = true;
     else if (arg === '--notify') options.notify = true;
-    else if (arg === '--email') options.email = argv[++i]?.trim().toLowerCase() || null;
-    else if (arg === '--invitation-id') options.invitationId = argv[++i]?.trim() || null;
+    else if (arg === '--email')
+      options.email = argv[++i]?.trim().toLowerCase() || null;
+    else if (arg === '--invitation-id')
+      options.invitationId = argv[++i]?.trim() || null;
     else throw new Refusal(`Option inconnue : ${arg}`);
   }
   if (!options.email && !options.invitationId) {
@@ -100,7 +107,10 @@ function parseArgs(argv: string[]): Options {
   return options;
 }
 
-async function findInvitations(db: EntityManager, options: Options): Promise<InvitationRow[]> {
+async function findInvitations(
+  db: EntityManager,
+  options: Options,
+): Promise<InvitationRow[]> {
   return db.query(
     `SELECT id, school_id, email, role, status, invited_by, accepted_at, accepted_by
        FROM school.school_invitations
@@ -120,12 +130,16 @@ async function planFor(
 ): Promise<Plan> {
   if (!school) throw new Refusal(`École ${invitation.school_id} introuvable.`);
   if (school.status === 'BLOCKED') {
-    throw new Refusal(`L'école « ${school.name} » est bloquée : une invitation n'y est pas acceptée.`);
+    throw new Refusal(
+      `L'école « ${school.name} » est bloquée : une invitation n'y est pas acceptée.`,
+    );
   }
   const domains = school.allowed_domains ?? [];
   const domain = user.email.trim().toLowerCase().split('@').pop() ?? '';
   if (domains.length > 0 && !domains.includes(domain)) {
-    throw new Refusal(`Le domaine « ${domain} » n'est pas autorisé par l'école (${domains.join(', ')}).`);
+    throw new Refusal(
+      `Le domaine « ${domain} » n'est pas autorisé par l'école (${domains.join(', ')}).`,
+    );
   }
 
   const memberships: MembershipRow[] = await db.query(
@@ -135,22 +149,33 @@ async function planFor(
   const invitedAsAdmin = invitation.role === 'ADMIN';
   if (invitedAsAdmin) {
     const otherAdmin = memberships.find(
-      (m) => m.role === 'ADMIN' && m.status !== 'REVOKED' && m.user_id !== user.id,
+      (m) =>
+        m.role === 'ADMIN' && m.status !== 'REVOKED' && m.user_id !== user.id,
     );
     if (otherAdmin) {
-      throw new Refusal(`L'école a déjà un autre administrateur (utilisateur ${otherAdmin.user_id}).`);
+      throw new Refusal(
+        `L'école a déjà un autre administrateur (utilisateur ${otherAdmin.user_id}).`,
+      );
     }
   }
 
   const existing = memberships.find((m) => m.user_id === user.id);
   if (!existing) return { kind: 'create' };
   if (existing.status === 'REVOKED') {
-    throw new Refusal("L'adhésion de ce compte à l'école a été révoquée : l'API refuserait aussi l'acceptation.");
+    throw new Refusal(
+      "L'adhésion de ce compte à l'école a été révoquée : l'API refuserait aussi l'acceptation.",
+    );
   }
   if (!invitedAsAdmin && existing.status === 'SUSPENDED') {
-    throw new Refusal("L'adhésion de ce compte est suspendue : une invitation de membre ne lève pas une suspension.");
+    throw new Refusal(
+      "L'adhésion de ce compte est suspendue : une invitation de membre ne lève pas une suspension.",
+    );
   }
-  return { kind: 'update', membership: existing, role: invitedAsAdmin ? 'ADMIN' : existing.role };
+  return {
+    kind: 'update',
+    membership: existing,
+    role: invitedAsAdmin ? 'ADMIN' : existing.role,
+  };
 }
 
 function describe(plan: Plan, invitation: InvitationRow): string {
@@ -180,7 +205,9 @@ async function repair(
       [invitation.id],
     );
     if (!locked || locked.status !== 'ACCEPTED' || locked.accepted_by) {
-      throw new Refusal("L'invitation a changé pendant l'exécution ; relancer le script.");
+      throw new Refusal(
+        "L'invitation a changé pendant l'exécution ; relancer le script.",
+      );
     }
     const [school]: SchoolRow[] = await db.query(
       `SELECT id, name, status, allowed_domains FROM school.schools WHERE id = $1`,
@@ -194,7 +221,14 @@ async function repair(
         `INSERT INTO school.school_memberships
            (id, school_id, user_id, role, status, granted_by, granted_at, revoked_at, revoked_by)
          VALUES ($1, $2, $3, $4, 'ACTIVE', $5, $6, NULL, NULL)`,
-        [randomUUID(), locked.school_id, user.id, locked.role, locked.invited_by, now],
+        [
+          randomUUID(),
+          locked.school_id,
+          user.id,
+          locked.role,
+          locked.invited_by,
+          now,
+        ],
       );
     } else {
       await db.query(
@@ -241,7 +275,9 @@ async function main(): Promise<number> {
       console.log('Aucune invitation ne correspond.');
       return 1;
     }
-    const broken = invitations.filter((i) => i.status === 'ACCEPTED' && !i.accepted_by);
+    const broken = invitations.filter(
+      (i) => i.status === 'ACCEPTED' && !i.accepted_by,
+    );
     for (const other of invitations.filter((i) => !broken.includes(i))) {
       console.log(
         `Ignorée : invitation ${other.id} (${other.email}), statut ${other.status}` +
@@ -249,13 +285,17 @@ async function main(): Promise<number> {
       );
     }
     if (broken.length === 0) {
-      console.log('Aucune invitation ACCEPTED sans accepted_by : rien à réparer.');
+      console.log(
+        'Aucune invitation ACCEPTED sans accepted_by : rien à réparer.',
+      );
       return 0;
     }
 
     let exitCode = 0;
     for (const invitation of broken) {
-      console.log(`\nInvitation ${invitation.id} : ${invitation.email}, rôle ${invitation.role}, école ${invitation.school_id}`);
+      console.log(
+        `\nInvitation ${invitation.id} : ${invitation.email}, rôle ${invitation.role}, école ${invitation.school_id}`,
+      );
 
       const [user]: UserRow[] = await db.query(
         `SELECT id, email, status FROM "user".users WHERE lower(email) = lower($1)`,
@@ -267,7 +307,9 @@ async function main(): Promise<number> {
         continue;
       }
       if (user.status !== 'ACTIVE') {
-        console.log(`Attention : le compte ${user.id} est ${user.status}, il ne pourra pas se connecter.`);
+        console.log(
+          `Attention : le compte ${user.id} est ${user.status}, il ne pourra pas se connecter.`,
+        );
       }
 
       const [school]: SchoolRow[] = await db.query(
@@ -284,10 +326,14 @@ async function main(): Promise<number> {
         continue;
       }
 
-      console.log(`Compte ${user.id} (${user.email}), école « ${school.name} ».`);
+      console.log(
+        `Compte ${user.id} (${user.email}), école « ${school.name} ».`,
+      );
       console.log(
         `Plan : ${describe(plan, invitation)} ; accepted_by = ${user.id} ; journal d'audit` +
-          (options.notify ? " et notification à l'invitant." : ' (sans notification, ajouter --notify).'),
+          (options.notify
+            ? " et notification à l'invitant."
+            : ' (sans notification, ajouter --notify).'),
       );
       if (!options.apply) {
         console.log('Simulation : relancer avec --apply pour écrire.');
