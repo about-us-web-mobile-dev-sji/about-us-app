@@ -1,0 +1,46 @@
+import { randomUUID, type UUID } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { AssignManagerUseCase } from './application/use-cases/commands/assign-manager/assign-manager.js';
+import { SpaceMemberNotInSchoolException } from './domain/exceptions/space.exceptions.js';
+import type { SpaceRepository } from './domain/repositories/i-space.repository.js';
+import type { SpaceMembershipRepository } from './domain/repositories/i-space-membership.repository.js';
+import type { SpaceAuthorizationGateway } from './application/ports/space-authorization.gateway.js';
+import type { SchoolMembershipGateway } from './application/ports/school-membership.gateway.js';
+
+const SCHOOL = randomUUID();
+const SPACE = randomUUID();
+const ACTOR = randomUUID() as UUID;
+const MEMBER = randomUUID() as UUID;
+const OUTSIDER = randomUUID() as UUID;
+
+const setup = () => {
+  const memberships = {
+    findDirectManager: vi.fn(async () => null),
+    findBySpaceAndUser: vi.fn(async () => null),
+    save: vi.fn(async (m: unknown) => m),
+  };
+  const useCase = new AssignManagerUseCase(
+    { findByIdOrThrow: vi.fn(async () => ({ id: SPACE, schoolId: SCHOOL })) } as unknown as SpaceRepository,
+    memberships as unknown as SpaceMembershipRepository,
+    { canManageSpaceOrThrow: vi.fn(async () => undefined) } as unknown as SpaceAuthorizationGateway,
+    { isActiveMember: vi.fn(async (userId: UUID) => userId === MEMBER) } as unknown as SchoolMembershipGateway,
+  );
+  return { useCase, memberships };
+};
+
+describe('Nomination du gérant d’un espace', () => {
+  it('refuse une personne qui n’est pas membre actif de l’école (autre école, compte inconnu, suspendu, révoqué)', async () => {
+    const { useCase, memberships } = setup();
+    await expect(useCase.handle({ spaceId: SPACE as UUID, userId: OUTSIDER, actorId: ACTOR })).rejects.toBeInstanceOf(
+      SpaceMemberNotInSchoolException,
+    );
+    expect(memberships.save).not.toHaveBeenCalled();
+  });
+
+  it('nomme un membre actif de l’école', async () => {
+    const { useCase, memberships } = setup();
+    const out = await useCase.handle({ spaceId: SPACE as UUID, userId: MEMBER, actorId: ACTOR });
+    expect(out.userId).toBe(MEMBER);
+    expect(memberships.save).toHaveBeenCalledOnce();
+  });
+});

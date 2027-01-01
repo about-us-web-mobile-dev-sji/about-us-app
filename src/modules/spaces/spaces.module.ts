@@ -206,8 +206,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
         spaces: SpaceRepository,
         memberships: SpaceMembershipRepository,
         auth: SpaceAuthorizationGateway,
-      ) => new AssignManagerUseCase(spaces, memberships, auth),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY],
+        schools: SchoolMembershipGateway,
+      ) => new AssignManagerUseCase(spaces, memberships, auth, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: RemoveManagerUseCase,

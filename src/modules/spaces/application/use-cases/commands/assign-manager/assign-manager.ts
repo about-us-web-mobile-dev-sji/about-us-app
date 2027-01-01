@@ -3,8 +3,9 @@ import { SpaceMembershipRole } from '../../../../domain/enums/space-membership-r
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
+import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { AssignManagerInput, AssignManagerOutput } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException, SpaceMemberNotFoundException, SpaceManagerAlreadyAssignedException } from '../../../../domain/exceptions/space.exceptions.js';
+import { SpaceNotFoundException, SpaceMemberNotFoundException, SpaceManagerAlreadyAssignedException, SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
 import type { UUID } from 'node:crypto';
 
 export class AssignManagerUseCase {
@@ -12,6 +13,7 @@ export class AssignManagerUseCase {
     private readonly spaces: SpaceRepository,
     private readonly memberships: SpaceMembershipRepository,
     private readonly auth: SpaceAuthorizationGateway,
+    private readonly schools: SchoolMembershipGateway,
   ) {}
 
   async handle(input: AssignManagerInput): Promise<AssignManagerOutput> {
@@ -20,6 +22,11 @@ export class AssignManagerUseCase {
 
     // 2. Vérifier les droits de l'acteur
     await this.auth.canManageSpaceOrThrow(input.actorId, space.id!);
+
+    // 2b. Comme pour l'ajout d'un membre : le gérant doit être membre actif de l'école de l'espace
+    if (!(await this.schools.isActiveMember(input.userId, space.schoolId))) {
+      throw new SpaceMemberNotInSchoolException(input.userId, space.schoolId);
+    }
 
     // 3. Vérifier s'il y a déjà un manager direct
     const currentManager = await this.memberships.findDirectManager(space.id!);
