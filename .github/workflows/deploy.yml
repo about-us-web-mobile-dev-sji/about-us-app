@@ -8,6 +8,21 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Base jetable : sans elle, les tests PostgreSQL et e2e (dont le démarrage de l'app) sont ignorés.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:ci-only-password@localhost:5432/postgres
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -24,8 +39,14 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit -p tsconfig.json
 
-      - name: Tests
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests (unitaires et PostgreSQL)
         run: npm test
+
+      - name: Tests e2e (l'application démarre)
+        run: npm run test:e2e
 
   deploy:
     # Ne déploie que si la vérification passe, et seulement sur main.
