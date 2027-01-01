@@ -2,9 +2,6 @@ import { Space } from '../../../domain/entities/space.js';
 import { SpaceEntity } from '../typeorm/space.entity.js';
 import { SpacePath } from '../../../domain/value-objects/space-path.js';
 import { MemberDesignation } from '../../../domain/value-objects/member-designation.js';
-import { SpaceKind } from '../../../domain/enums/space-kind.js';
-import { SpaceStatus } from '../../../domain/enums/space-status.js';
-import type { UUID } from 'node:crypto';
 
 export class SpaceMapper {
   static toDomain(entity: SpaceEntity): Space {

@@ -6,8 +6,7 @@ import type { SpaceAuthorizationGateway } from '../../../ports/space-authorizati
 import { currentDirectManager } from '../../../services/direct-manager.js';
 import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { AddMemberInput, AddMemberOutput } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException, SpaceMemberAlreadyExistsException, SpaceManagerAlreadyAssignedException, SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceMemberAlreadyExistsException, SpaceManagerAlreadyAssignedException, SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class AddMemberUseCase {
   constructor(

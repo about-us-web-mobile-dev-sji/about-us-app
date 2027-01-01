@@ -2,8 +2,6 @@ import { SpaceMembership } from '../../../../domain/entities/space-membership.js
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { GetMembersInput, GetMembersOutput, GetMembersOutputItem } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
 
 export class GetMembersUseCase {
   constructor(

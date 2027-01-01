@@ -1,9 +1,7 @@
-import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { SpaceTreeTransaction } from '../../../ports/space-tree-transaction.js';
 import type { DeleteSpaceInput, DeleteSpaceOutput } from '../../../dto/space.dto.js';
-import { SpaceNotFoundException, SpaceRootDeleteForbiddenException, SpaceHasChildrenException, SpaceDeletedException, SpaceCrossSchoolMoveForbiddenException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceRootDeleteForbiddenException, SpaceHasChildrenException, SpaceDeletedException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class DeleteSpaceUseCase {
   constructor(

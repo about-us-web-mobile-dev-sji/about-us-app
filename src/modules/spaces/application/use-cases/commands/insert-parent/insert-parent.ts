@@ -2,8 +2,7 @@ import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { SpaceTreeTransaction } from '../../../ports/space-tree-transaction.js';
 import type { InsertParentInput, InsertParentOutput } from '../../../dto/space.dto.js';
-import { SpaceNotFoundException, SpaceRootMoveForbiddenException, SpaceCrossSchoolMoveForbiddenException, SpaceParentRequiredException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceRootMoveForbiddenException, SpaceCrossSchoolMoveForbiddenException, SpaceParentRequiredException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class InsertParentUseCase {
   constructor(

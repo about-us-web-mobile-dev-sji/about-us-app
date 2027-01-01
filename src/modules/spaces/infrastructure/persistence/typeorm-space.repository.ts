@@ -1,4 +1,4 @@
-import { Repository, QueryRunner, In, IsNull, LessThan } from 'typeorm';
+import { Repository, In, IsNull } from 'typeorm';
 import { SpaceEntity } from './typeorm/space.entity.js';
 import { Space } from '../../domain/entities/space.js';
 import { SpaceKind } from '../../domain/enums/space-kind.js';

@@ -3,8 +3,7 @@ import type { SpaceRepository } from '../../../../domain/repositories/i-space.re
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { RemoveMemberInput, RemoveMemberOutput } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException, SpaceMemberNotFoundException, SpaceMemberIsManagerException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceMemberNotFoundException, SpaceMemberIsManagerException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class RemoveMemberUseCase {
   constructor(

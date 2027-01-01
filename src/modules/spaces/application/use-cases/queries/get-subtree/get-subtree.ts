@@ -1,7 +1,6 @@
 import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { GetSubtreeInput, GetSubtreeOutput } from '../../../dto/space.dto.js';
-import type { UUID } from 'node:crypto';
 
 export class GetSubtreeUseCase {
   constructor(private readonly spaces: SpaceRepository) {}

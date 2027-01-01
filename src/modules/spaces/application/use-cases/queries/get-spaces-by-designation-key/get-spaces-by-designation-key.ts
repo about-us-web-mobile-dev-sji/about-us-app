@@ -1,8 +1,7 @@
 import { Space } from '../../../../domain/entities/space.js';
-import { MemberDesignation } from '../../../../domain/value-objects/member-designation.js';
+
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { GetSpacesByDesignationKeyInput, GetSpacesByDesignationKeyOutput, GetSpacesByDesignationKeyOutputItem } from '../../../dto/space-designation.dto.js';
-import type { UUID } from 'node:crypto';
 
 export class GetSpacesByDesignationKeyUseCase {
   constructor(private readonly spaces: SpaceRepository) {}

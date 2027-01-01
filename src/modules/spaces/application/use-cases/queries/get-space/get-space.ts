@@ -1,7 +1,7 @@
 import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { GetSpaceOutput } from '../../../dto/space.dto.js';
-import { SpaceNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
+
 import type { UUID } from 'node:crypto';
 
 export class GetSpaceUseCase {
