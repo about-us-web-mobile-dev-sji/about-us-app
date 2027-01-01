@@ -64,6 +64,10 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.CONFLICT;
         message = 'Space already has an active manager';
         break;
+      case 'SPACE_MEMBER_IS_MANAGER':
+        status = HttpStatus.CONFLICT;
+        message = 'This member is the manager of the space; remove the manager instead';
+        break;
       case 'SPACE_MANAGER_NOT_FOUND':
         status = HttpStatus.NOT_FOUND;
         message = 'No active manager found for this space';

@@ -106,6 +106,12 @@ export class SpaceManagerAlreadyAssignedException extends SpaceException {
   }
 }
 
+export class SpaceMemberIsManagerException extends SpaceException {
+  constructor(userId: string, spaceId: string) {
+    super(`User ${userId} is the manager of space ${spaceId}; remove the manager instead`, 'SPACE_MEMBER_IS_MANAGER');
+  }
+}
+
 export class SpaceManagerNotFoundException extends SpaceException {
   constructor(spaceId: string) {
     super(`No active manager found for space ${spaceId}`, 'SPACE_MANAGER_NOT_FOUND');
