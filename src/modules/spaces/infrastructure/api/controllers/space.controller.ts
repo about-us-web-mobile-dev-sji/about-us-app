@@ -84,10 +84,10 @@ export class SpaceController {
   }
 
   @Get('school/:schoolId/tree')
-  @ApiOperation({ summary: 'Get full school space tree' })
+  @ApiOperation({ summary: 'Get full school space tree (school administrators)' })
   @ApiResponse({ status: 200, type: [SpaceResponseDto] })
   async getSchoolTree(@Param('schoolId') schoolId: string, @Req() req: AuthenticatedRequest) {
-    await this.readAccess.assertCanReadSchool(this.actor(req), schoolId as UUID);
+    await this.readAccess.assertCanReadSchoolTree(this.actor(req), schoolId as UUID);
     const result = await this.getSchoolTreeUseCase.handle(schoolId as UUID);
     return result.items.map(SpaceResponseDto.fromDomain);
   }
@@ -110,10 +110,10 @@ export class SpaceController {
   }
 
   @Get(':id/children')
-  @ApiOperation({ summary: 'Get direct children of a space' })
+  @ApiOperation({ summary: 'Get direct children of a space (those who administer it)' })
   @ApiResponse({ status: 200, type: PaginatedResponseDto<SpaceResponseDto> })
   async getChildren(@Param('id') id: string, @Query() query: GetChildrenQueryDto, @Req() req: AuthenticatedRequest) {
-    await this.readAccess.assertCanReadSpace(this.actor(req), id as UUID);
+    await this.readAccess.assertCanReadBelow(this.actor(req), id as UUID);
     const result = await this.getChildrenUseCase.handle({
       parentId: id as UUID,
       page: query.page,
@@ -128,10 +128,10 @@ export class SpaceController {
   }
 
   @Get(':id/subtree')
-  @ApiOperation({ summary: 'Get subtree of a space' })
+  @ApiOperation({ summary: 'Get subtree of a space (those who administer it)' })
   @ApiResponse({ status: 200, type: [SpaceResponseDto] })
   async getSubtree(@Param('id') id: string, @Query() query: GetSubtreeQueryDto, @Req() req: AuthenticatedRequest) {
-    await this.readAccess.assertCanReadSpace(this.actor(req), id as UUID);
+    await this.readAccess.assertCanReadBelow(this.actor(req), id as UUID);
     const result = await this.getSubtreeUseCase.handle({
       rootId: id as UUID,
       maxDepth: query.maxDepth,

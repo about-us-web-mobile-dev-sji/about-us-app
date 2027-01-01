@@ -63,7 +63,7 @@ const users = {
 } as unknown as UserAccountService;
 
 const authorization = new SpaceAuthorizationGatewayImpl(canManage, users, spaces, schools);
-const access = new SpaceReadAccess(spaces, memberships, schools, authorization);
+const access = new SpaceReadAccess(spaces, memberships, schools, authorization, canManage);
 const actor = (id: UUID) => ({ id, globalRole: GlobalRole.USER });
 
 describe('Délégation de l’administration (§4.5)', () => {
@@ -97,6 +97,23 @@ describe('Délégation de l’administration (§4.5)', () => {
     await expect(access.assertCanReadSpace(actor(STUDENT), otherRoot.id!)).rejects.toBeInstanceOf(
       SpaceAccessForbiddenException,
     );
+  });
+
+  it('l’arbre entier d’une école est réservé à ses administrateurs : un gérant ne voit pas les espaces au-dessus du sien', async () => {
+    await expect(access.assertCanReadSchoolTree(actor(ADMIN), SCHOOL)).resolves.toBeUndefined();
+    await expect(access.assertCanReadSchoolTree({ id: STUDENT, globalRole: GlobalRole.SUPER_ADMIN }, SCHOOL)).resolves.toBeUndefined();
+    for (const id of [MANAGER, STUDENT]) {
+      await expect(access.assertCanReadSchoolTree(actor(id), SCHOOL)).rejects.toBeInstanceOf(SpaceAccessForbiddenException);
+    }
+    await expect(access.assertCanReadSchoolTree(actor(ADMIN), OTHER_SCHOOL)).rejects.toBeInstanceOf(SpaceAccessForbiddenException);
+  });
+
+  it('le gérant lit le sous-arbre de son espace, pas celui de la racine ; un simple membre ne lit aucun sous-arbre', async () => {
+    await expect(access.assertCanReadBelow(actor(MANAGER), childWithId.id!)).resolves.toBeUndefined();
+    await expect(access.assertCanReadBelow(actor(MANAGER), root.id!)).rejects.toBeInstanceOf(SpaceAccessForbiddenException);
+    await expect(access.assertCanReadBelow(actor(ADMIN), root.id!)).resolves.toBeUndefined();
+    await expect(access.assertCanReadBelow(actor(ADMIN), otherRoot.id!)).rejects.toBeInstanceOf(SpaceAccessForbiddenException);
+    await expect(access.assertCanReadBelow(actor(STUDENT), childWithId.id!)).rejects.toBeInstanceOf(SpaceAccessForbiddenException);
   });
 
   it('un gérant qui ne peut plus lire l’école (suspendu, révoqué, admin remplacé) perd la gestion et son entrée dans le portail', async () => {

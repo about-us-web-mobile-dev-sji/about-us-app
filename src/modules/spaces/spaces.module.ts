@@ -137,8 +137,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
         memberships: SpaceMembershipRepository,
         schools: SchoolMembershipGateway,
         authorization: SpaceAuthorizationGateway,
-      ) => new SpaceReadAccess(spaces, memberships, schools, authorization),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY, SPACE_AUTHORIZATION_GATEWAY],
+        canManage: CanManageUseCase,
+      ) => new SpaceReadAccess(spaces, memberships, schools, authorization, canManage),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY, SPACE_AUTHORIZATION_GATEWAY, CanManageUseCase],
     },
     {
       provide: EnsureSchoolRootUseCase,
