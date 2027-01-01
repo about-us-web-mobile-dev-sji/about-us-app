@@ -46,19 +46,16 @@ export class SpaceReadAccess {
    * (their descendants are reachable from them).
    */
   async managedSpaces(actor: SpaceActor): Promise<Space[]> {
-    const all = await this.spaces.findAll();
-    const alive = all.filter((space) => !space.isDeleted());
-    if (actor.globalRole === GlobalRole.SUPER_ADMIN) {
-      return alive.filter((space) => space.isRoot());
-    }
+    if (actor.globalRole === GlobalRole.SUPER_ADMIN) return this.spaces.findRoots();
+
     const administered = new Set(await this.schools.administeredSchoolIds(actor.id));
-    const managed = new Set(
-      (await this.memberships.findManagerMembershipsForUser(actor.id)).map((m) => m.spaceId as string),
+    const roots = administered.size > 0
+      ? (await this.spaces.findRoots()).filter((root) => administered.has(root.schoolId))
+      : [];
+    const managedIds = (await this.memberships.findManagerMembershipsForUser(actor.id)).map((m) => m.spaceId);
+    const managed = (await this.spaces.findByIds(managedIds)).filter(
+      (space) => !space.isDeleted() && !administered.has(space.schoolId),
     );
-    return alive.filter(
-      (space) =>
-        (space.isRoot() && administered.has(space.schoolId)) ||
-        (managed.has(space.id as string) && !administered.has(space.schoolId)),
-    );
+    return [...roots, ...managed];
   }
 }

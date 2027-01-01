@@ -24,7 +24,15 @@ const otherRoot = Space.reconstitute({ ...Space.createRoot({ schoolId: OTHER_SCH
 const all = [root, childWithId, otherRoot];
 
 const spaces = {
-  findAll: vi.fn(async () => all),
+  // Le périmètre ne doit plus charger toute la table des espaces.
+    findAll: vi.fn(async () => {
+      throw new Error('findAll ne doit pas être appelé');
+    }),
+    findByIds: vi.fn(async (ids: UUID[]) => all.filter((space) => ids.includes(space.id!))),
+    findReadableIds: vi.fn(async () =>
+      all.filter((space) => !space.isDeleted() && !space.isArchived()).map((space) => space.id!),
+    ),
+    findRoots: vi.fn(async () => all.filter((space) => space.isRoot() && !space.isDeleted())),
   findById: vi.fn(async (id: UUID) => all.find((s) => s.id === id) ?? null),
   findByIdOrThrow: vi.fn(async (id: UUID) => all.find((s) => s.id === id)!),
 } as unknown as SpaceRepository;

@@ -103,7 +103,15 @@ function membership(spaceId: UUID, status = SpaceMembershipStatus.ACTIVE): Space
 
 function fakeScopeRepository(activeSpaceIds: UUID[]) {
   const spaces: Partial<SpaceRepository> = {
-    findAll: vi.fn(async () => ALL_SPACES),
+    // Le périmètre ne doit plus charger toute la table des espaces.
+    findAll: vi.fn(async () => {
+      throw new Error('findAll ne doit pas être appelé');
+    }),
+    findByIds: vi.fn(async (ids: UUID[]) => ALL_SPACES.filter((space) => ids.includes(space.id!))),
+    findReadableIds: vi.fn(async () =>
+      ALL_SPACES.filter((space) => !space.isDeleted() && !space.isArchived()).map((space) => space.id!),
+    ),
+    findRoots: vi.fn(async () => ALL_SPACES.filter((space) => space.isRoot() && !space.isDeleted())),
   };
   const memberships: Partial<SpaceMembershipRepository> = {
     findMembershipsByUser: vi.fn(async () =>

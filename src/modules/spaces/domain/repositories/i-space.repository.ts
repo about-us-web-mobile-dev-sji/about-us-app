@@ -22,6 +22,12 @@ export const SPACE_REPOSITORY = Symbol('SPACE_REPOSITORY');
 
 export interface SpaceRepository {
   findAll(): Promise<Space[]>;
+  /** Spaces with these ids (unknown ids are ignored). */
+  findByIds(ids: UUID[]): Promise<Space[]>;
+  /** Ids of every space that is neither deleted nor archived. */
+  findReadableIds(): Promise<UUID[]>;
+  /** Roots of every school tree that is not deleted. */
+  findRoots(): Promise<Space[]>;
   findById(id: UUID): Promise<Space | null>;
   findByIdOrThrow(id: UUID): Promise<Space>;
   findSchoolRoot(schoolId: UUID): Promise<Space | null>;
