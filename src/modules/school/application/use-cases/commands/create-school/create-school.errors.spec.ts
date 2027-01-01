@@ -21,7 +21,7 @@ describe('CreateSchool error handling', () => {
     const useCase = new CreateSchoolUseCase(
       { findByName: vi.fn().mockResolvedValue({}) } as unknown as SchoolRepository,
       {} as unknown as SchoolInvitationRepository,
-      { emit: vi.fn() } as never,
+      { emit: vi.fn(), emitAsync: vi.fn() } as never,
     );
 
     await expect(useCase.handle(input)).rejects.toBeInstanceOf(
@@ -45,7 +45,7 @@ describe('CreateSchool error handling', () => {
         findByName: vi.fn().mockRejectedValue(new Error('database password=secret')),
       } as unknown as SchoolRepository,
       {} as unknown as SchoolInvitationRepository,
-      { emit: vi.fn() } as never,
+      { emit: vi.fn(), emitAsync: vi.fn() } as never,
     );
 
     await expect(useCase.handle(input)).rejects.toThrow('database password=secret');

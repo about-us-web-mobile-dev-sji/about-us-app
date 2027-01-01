@@ -8,6 +8,7 @@ import { SpaceEntity } from './infrastructure/persistence/typeorm/space.entity.j
 import { SpaceMembershipEntity } from './infrastructure/persistence/typeorm/space-membership.entity.js';
 import { TypeormSpaceRepository } from './infrastructure/persistence/typeorm-space.repository.js';
 import { TypeormSpaceMembershipRepository } from './infrastructure/persistence/typeorm-space-membership.repository.js';
+import { SchoolCreatedListener } from './infrastructure/events/school-created.listener.js';
 import { EnsureSchoolRootUseCase } from './application/use-cases/commands/ensure-school-root/ensure-school-root.js';
 import { CreateSpaceUseCase } from './application/use-cases/commands/create-space/create-space.js';
 import { InsertParentUseCase } from './application/use-cases/commands/insert-parent/insert-parent.js';
@@ -82,6 +83,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     SPACE_MEMBERSHIP_REPOSITORY,
     SPACE_AUTHORIZATION_GATEWAY,
     ReadableSpacesResolver,
+    SchoolCreatedListener,
   ],
   providers: [
     {

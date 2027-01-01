@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateSchoolUseCase } from './create-school.js';
+import { SCHOOL_CREATED } from '../../../events/school-created.event.js';
 import { School } from '../../../../domain/entities/school.entity.js';
 import { SchoolInvitation } from '../../../../domain/entities/school-invitation.entity.js';
 import { InvitationStatus } from '../../../../domain/enums/invitation-status.enum.js';
@@ -10,6 +11,7 @@ import type { SchoolRepository } from '../../../../domain/repositories/i-school.
 describe('CreateSchoolUseCase invitation', () => {
   const schoolId = '11111111-1111-4111-8111-111111111111';
   const emit = vi.fn();
+  const emitAsync = vi.fn(async () => []);
   let saved: SchoolInvitation[];
 
   const setup = () => {
@@ -30,11 +32,21 @@ describe('CreateSchoolUseCase invitation', () => {
         return invitation;
       },
     };
-    return new CreateSchoolUseCase(schools, invitations, { emit } as never);
+    return new CreateSchoolUseCase(schools, invitations, { emit, emitAsync } as never);
   };
 
   beforeEach(() => {
     emit.mockClear();
+    emitAsync.mockClear();
+  });
+
+  it('demande la création de l’espace racine de la nouvelle école', async () => {
+    await setup().handle({ name: 'École test', createdBy: 'creator' });
+
+    expect(emitAsync).toHaveBeenCalledWith(
+      SCHOOL_CREATED,
+      expect.objectContaining({ schoolId, schoolName: 'École test' }),
+    );
   });
 
   it('issues a pending admin invitation and sends the token only through the event', async () => {
