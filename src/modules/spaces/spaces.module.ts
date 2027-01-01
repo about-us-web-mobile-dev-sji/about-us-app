@@ -116,9 +116,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: CanManageUseCase,
-      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository) =>
-        new CanManageUseCase(spaces, memberships),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY],
+      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository, schools: SchoolMembershipGateway) =>
+        new CanManageUseCase(spaces, memberships, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: SPACE_AUTHORIZATION_GATEWAY,
@@ -264,9 +264,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: GetEffectiveManagersUseCase,
-      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository) =>
-        new GetEffectiveManagersUseCase(spaces, memberships),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY],
+      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository, schools: SchoolMembershipGateway) =>
+        new GetEffectiveManagersUseCase(spaces, memberships, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: GetEffectiveMemberDesignationUseCase,

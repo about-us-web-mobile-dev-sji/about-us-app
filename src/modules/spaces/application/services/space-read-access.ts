@@ -57,12 +57,10 @@ export class SpaceReadAccess {
     const candidates = (await this.spaces.findByIds(managedIds)).filter(
       (space) => !space.isDeleted() && !administered.has(space.schoolId),
     );
-    // A manager who is no longer an active member of the school loses its spaces.
-    const schoolIds = [...new Set(candidates.map((space) => space.schoolId))];
-    const activeIn = new Set(
-      (await Promise.all(schoolIds.map(async (id) => ((await this.schools.isActiveMember(actor.id, id)) ? id : null)))).filter(Boolean),
-    );
-    const managed = candidates.filter((space) => activeIn.has(space.schoolId));
+    // A manager who can no longer read the school (suspended, revoked, replaced
+    // administrator, address outside the allowed domains) loses its spaces.
+    const readable = candidates.length > 0 ? await this.schools.readableSchoolIds(actor.id) : new Set<string>();
+    const managed = candidates.filter((space) => readable.has(space.schoolId));
     return [...roots, ...managed];
   }
 }

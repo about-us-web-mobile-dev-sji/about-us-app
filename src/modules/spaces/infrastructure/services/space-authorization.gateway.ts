@@ -26,8 +26,8 @@ export class SpaceAuthorizationGatewayImpl implements SpaceAuthorizationGateway 
   async canManageSpace(actorId: UUID, spaceId: UUID): Promise<boolean> {
     if (await this.isSuperAdmin(actorId)) return true;
     if (await this.isAdminOfSpaceSchool(actorId, spaceId)) return true;
-    if (!(await this.canManage.handle(actorId, spaceId)).canManage) return false;
-    return this.isActiveMemberOfSpaceSchool(actorId, spaceId);
+    // canManage already requires the manager to still be able to read the school.
+    return (await this.canManage.handle(actorId, spaceId)).canManage;
   }
 
   async canManageSpaceOrThrow(actorId: UUID, spaceId: UUID): Promise<void> {
@@ -41,12 +41,6 @@ export class SpaceAuthorizationGatewayImpl implements SpaceAuthorizationGateway 
     if (!this.spaces || !this.schools) return false;
     const space = await this.spaces.findById(spaceId);
     return space ? this.schools.isSchoolAdmin(actorId, space.schoolId) : false;
-  }
-
-  private async isActiveMemberOfSpaceSchool(actorId: UUID, spaceId: UUID): Promise<boolean> {
-    if (!this.spaces || !this.schools) return true;
-    const space = await this.spaces.findById(spaceId);
-    return space ? this.schools.isActiveMember(actorId, space.schoolId) : false;
   }
 
   private async isSuperAdmin(actorId: UUID): Promise<boolean> {

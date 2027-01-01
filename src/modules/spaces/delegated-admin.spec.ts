@@ -4,7 +4,7 @@ import type { UserAccountService } from '../user/application/user-account.servic
 import { GlobalRole } from '../user/domain/enum/global-role.enum.js';
 import type { SchoolMembershipGateway } from './application/ports/school-membership.gateway.js';
 import { SpaceReadAccess } from './application/services/space-read-access.js';
-import type { CanManageUseCase } from './application/use-cases/queries/can-manage/can-manage.js';
+import { CanManageUseCase } from './application/use-cases/queries/can-manage/can-manage.js';
 import { Space } from './domain/entities/space.js';
 import { SpaceAccessForbiddenException, SpaceManagementForbiddenException } from './domain/exceptions/space.exceptions.js';
 import type { SpaceMembershipRepository } from './domain/repositories/i-space-membership.repository.js';
@@ -40,7 +40,7 @@ const spaces = {
 } as unknown as SpaceRepository;
 
 const schools: SchoolMembershipGateway = {
-  readableSchoolIds: vi.fn(async () => new Set<string>()),
+  readableSchoolIds: vi.fn(async (userId: UUID) => new Set<string>(userId === FORMER_MANAGER ? [] : [SCHOOL])),
   isActiveMember: vi.fn(async (userId: UUID, schoolId: UUID) => schoolId === SCHOOL && userId !== FORMER_MANAGER),
   isSchoolAdmin: vi.fn(async (userId: UUID, schoolId: UUID) => userId === ADMIN && schoolId === SCHOOL),
   administeredSchoolIds: vi.fn(async (userId: UUID) => (userId === ADMIN ? [SCHOOL] : [])),
@@ -54,7 +54,7 @@ const memberships = {
 
 const canManage = {
   handle: vi.fn(async (userId: UUID, spaceId: UUID) => ({
-    canManage: (userId === MANAGER || userId === FORMER_MANAGER) && spaceId === childWithId.id,
+    canManage: userId === MANAGER && spaceId === childWithId.id,
   })),
 } as unknown as CanManageUseCase;
 const users = {
@@ -98,8 +98,14 @@ describe('Délégation de l’administration (§4.5)', () => {
     );
   });
 
-  it('un gérant qui n’est plus membre actif de l’école perd la gestion et son entrée dans le portail', async () => {
-    expect(await authorization.canManageSpace(FORMER_MANAGER, childWithId.id!)).toBe(false);
+  it('un gérant qui ne peut plus lire l’école (suspendu, révoqué, admin remplacé) perd la gestion et son entrée dans le portail', async () => {
+    const realCanManage = new CanManageUseCase(
+      spaces,
+      { findManagerMembershipsForUser: memberships.findManagerMembershipsForUser } as unknown as SpaceMembershipRepository,
+      schools,
+    );
+    expect((await realCanManage.handle(MANAGER, childWithId.id!)).canManage).toBe(true);
+    expect((await realCanManage.handle(FORMER_MANAGER, childWithId.id!)).canManage).toBe(false);
     expect(await access.managedSpaces(actor(FORMER_MANAGER))).toEqual([]);
   });
 });
