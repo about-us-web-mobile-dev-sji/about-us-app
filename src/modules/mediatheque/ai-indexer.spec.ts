@@ -362,7 +362,9 @@ describe('mediatheque -> AI service communication', () => {
         ),
       ),
     );
-    const result = await new ImportFromUrl(persistence).handle({
+    const result = await new ImportFromUrl(persistence, {
+      assertAllowed: async () => undefined,
+    }).handle({
       nom: 'Règlement',
       categorie: MediaCategorie.PDF,
       sourceUrl: 'https://source.example.com/doc.pdf',

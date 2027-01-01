@@ -29,6 +29,7 @@ import { ResourceIndexNotifier } from './application/services/resource-index-not
 import { ConfirmUpload } from './application/use-cases/commands/confirm-upload/confirm-upload.js';
 import { DeleteMedia } from './application/use-cases/commands/delete-media/delete-media.js';
 import { ImportFromUrl } from './application/use-cases/commands/import-from-url/import-from-url.js';
+import { PublicUrlFetchPolicy } from './infrastructure/network/public-url-fetch-policy.js';
 import { ImportLocal } from './application/use-cases/commands/import-local/import-local.js';
 import { RegisterInternalResource } from './application/use-cases/commands/register-internal-resource/register-internal-resource.js';
 import { RequestPresignedUrl } from './application/use-cases/commands/request-presigned-url/request-presigned-url.js';
@@ -197,7 +198,7 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
       provide: ImportFromUrl,
       inject: [MediaPersistenceService],
       useFactory: (persistence: MediaPersistenceService) =>
-        new ImportFromUrl(persistence),
+        new ImportFromUrl(persistence, new PublicUrlFetchPolicy()),
     },
     {
       provide: ImportLocal,
