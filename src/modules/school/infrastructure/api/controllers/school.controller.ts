@@ -61,10 +61,14 @@ export class SchoolController {
     return SchoolResponse.fromOutput(school, await this.directory.summaries([school.createdBy]));
   }
 
+  /** Le super-administrateur, ou l'administrateur de l'école (vérifié par UpdateSchoolUseCase). */
   @Patch(':id')
-  @Roles(GlobalRole.SUPER_ADMIN)
-  async update(@Param('id') id: string, @Body() dto: UpdateSchoolDto) {
+  async update(@Param('id') id: string, @Body() dto: UpdateSchoolDto, @Req() req: AuthenticatedRequest) {
     const output = await this.updateSchool.handle({
+      actor: {
+        userId: req.auth.subjectId,
+        platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
+      },
       schoolId: id,
       name: dto.name,
       phoneNumber: dto.phoneNumber,

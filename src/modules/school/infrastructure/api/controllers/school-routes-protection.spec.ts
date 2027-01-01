@@ -33,7 +33,6 @@ describe('school routes protected by @Roles(SUPER_ADMIN)', () => {
     ['POST /schools', SchoolController, 'create'],
     ['PATCH /schools/:id/toggle-block', SchoolAdministrationController, 'toggleBlock'],
     ['PATCH /schools/:id/disable', SchoolAdministrationController, 'disable'],
-    ['PATCH /schools/:schoolId', SchoolAdministrationController, 'update'],
     ['PATCH /schools/:schoolId/administrator', SchoolAdministrationController, 'replaceAdministrator'],
   ];
 
@@ -57,7 +56,8 @@ const handlersOf = (controller: new (...args: never[]) => object) =>
   );
 
 describe('school authorization rests on the school roles, not on the global role', () => {
-  it('keeps school creation and edition to the platform administrator', () => {
+  // Edition is open to the school administrator too: UpdateSchoolUseCase checks it.
+  it('keeps school creation, blocking and the administrator to the platform administrator', () => {
     // GET /schools is open: the use case scopes the list to the user's schools.
     expect(Reflect.getMetadata(ROLES_KEY, SchoolController)).toBeUndefined();
 
@@ -80,9 +80,7 @@ describe('school authorization rests on the school roles, not on the global role
       'SchoolAdministrationController.disable',
       'SchoolAdministrationController.replaceAdministrator',
       'SchoolAdministrationController.toggleBlock',
-      'SchoolAdministrationController.update',
       'SchoolController.create',
-      'SchoolController.update',
     ]);
   });
 
