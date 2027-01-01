@@ -95,6 +95,7 @@ describe('@Public() routes', () => {
     'modules/auth/infrastructure/api/controllers/web-auth.controller.ts',
     // Pas de session utilisateur : protégée par le jeton interne du service IA.
     'modules/mediatheque/infrastructure/http/internal-resource.controller.ts',
+    'shared/infrastructure/http/health.controller.ts',
   ];
 
   const root = join(import.meta.dirname, '../../../../..');
