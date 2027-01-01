@@ -1,6 +1,7 @@
 import { randomUUID, type UUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { Space } from '../../../../domain/entities/space.js';
+import { SpaceMembership } from '../../../../domain/entities/space-membership.js';
 import { SpaceMembershipRole } from '../../../../domain/enums/space-membership-role.js';
 import { SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
@@ -52,5 +53,26 @@ describe('AddMemberUseCase', () => {
     await useCase.handle(input(randomUUID()));
 
     expect(memberships.save).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [SpaceMembershipRole.MEMBER, SpaceMembershipRole.MANAGER, SpaceMembershipRole.MEMBER],
+    [SpaceMembershipRole.MANAGER, SpaceMembershipRole.MEMBER, SpaceMembershipRole.MANAGER],
+  ])('réactive un membre retiré avec le rôle demandé (%s), pas l’ancien (%s)', async (requested, previous, expected) => {
+    const { useCase, memberships } = build(true);
+    const request = { ...input(randomUUID()), role: requested };
+    const removed = SpaceMembership.create({
+      spaceId: request.spaceId,
+      userId: request.userId,
+      role: previous,
+      grantedBy: randomUUID(),
+    });
+    removed.remove(randomUUID());
+    vi.mocked(memberships.findBySpaceAndUser).mockResolvedValue(removed);
+
+    const result = await useCase.handle(request);
+
+    expect(result.role).toBe(expected);
+    expect(result.status).toBe('ACTIVE');
   });
 });
