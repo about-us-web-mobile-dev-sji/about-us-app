@@ -178,8 +178,9 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     },
     {
       provide: ListRessources,
-      inject: [MEDIA_REPOSITORY],
-      useFactory: (medias: MediaRepository) => new ListRessources(medias),
+      inject: [MEDIA_REPOSITORY, AI_INDEXER],
+      useFactory: (medias: MediaRepository, aiIndexer: AiIndexerGateway) =>
+        new ListRessources(medias, aiIndexer),
     },
     {
       provide: RegisterInternalResource,
