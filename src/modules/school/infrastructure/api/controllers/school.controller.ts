@@ -71,6 +71,7 @@ export class SchoolController {
       email: dto.email,
       website: dto.website,
       logo: dto.logo,
+      allowedDomains: dto.allowedDomains,
     });
     return SchoolResponse.fromOutput(output.school, await this.directory.summaries([output.school.createdBy]));
   }
