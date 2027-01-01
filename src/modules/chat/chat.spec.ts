@@ -111,6 +111,8 @@ function fakeScopeRepository(activeSpaceIds: UUID[]) {
   const schools: SchoolMembershipGateway = {
     readableSchoolIds: vi.fn(async () => new Set<string>([ROOT])),
     isActiveMember: vi.fn(async () => true),
+    isSchoolAdmin: vi.fn(async () => false),
+    administeredSchoolIds: vi.fn(async () => []),
   };
   return {
     spaces: spaces as SpaceRepository,

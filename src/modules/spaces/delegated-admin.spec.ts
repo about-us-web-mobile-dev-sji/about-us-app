@@ -1,0 +1,90 @@
+import { randomUUID, type UUID } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import type { UserAccountService } from '../user/application/user-account.service.js';
+import { GlobalRole } from '../user/domain/enum/global-role.enum.js';
+import type { SchoolMembershipGateway } from './application/ports/school-membership.gateway.js';
+import { SpaceReadAccess } from './application/services/space-read-access.js';
+import type { CanManageUseCase } from './application/use-cases/queries/can-manage/can-manage.js';
+import { Space } from './domain/entities/space.js';
+import { SpaceAccessForbiddenException, SpaceManagementForbiddenException } from './domain/exceptions/space.exceptions.js';
+import type { SpaceMembershipRepository } from './domain/repositories/i-space-membership.repository.js';
+import type { SpaceRepository } from './domain/repositories/i-space.repository.js';
+import { SpaceAuthorizationGatewayImpl } from './infrastructure/services/space-authorization.gateway.js';
+
+const SCHOOL = randomUUID();
+const OTHER_SCHOOL = randomUUID();
+const ADMIN = randomUUID();
+const MANAGER = randomUUID();
+const STUDENT = randomUUID();
+
+const root = Space.reconstitute({ ...Space.createRoot({ schoolId: SCHOOL, name: 'École' }).toPrimitives(), id: randomUUID() });
+const child = Space.createStandard({ parent: root, name: 'ISI' });
+const childWithId = Space.reconstitute({ ...child.toPrimitives(), id: randomUUID() });
+const otherRoot = Space.reconstitute({ ...Space.createRoot({ schoolId: OTHER_SCHOOL, name: 'Autre' }).toPrimitives(), id: randomUUID() });
+const all = [root, childWithId, otherRoot];
+
+const spaces = {
+  findAll: vi.fn(async () => all),
+  findById: vi.fn(async (id: UUID) => all.find((s) => s.id === id) ?? null),
+  findByIdOrThrow: vi.fn(async (id: UUID) => all.find((s) => s.id === id)!),
+} as unknown as SpaceRepository;
+
+const schools: SchoolMembershipGateway = {
+  readableSchoolIds: vi.fn(async () => new Set<string>()),
+  isActiveMember: vi.fn(async (userId: UUID, schoolId: UUID) => schoolId === SCHOOL && userId !== randomUUID()),
+  isSchoolAdmin: vi.fn(async (userId: UUID, schoolId: UUID) => userId === ADMIN && schoolId === SCHOOL),
+  administeredSchoolIds: vi.fn(async (userId: UUID) => (userId === ADMIN ? [SCHOOL] : [])),
+};
+
+const memberships = {
+  findManagerMembershipsForUser: vi.fn(async (userId: UUID) =>
+    userId === MANAGER ? [{ spaceId: childWithId.id }] : [],
+  ),
+} as unknown as SpaceMembershipRepository;
+
+const canManage = {
+  handle: vi.fn(async (userId: UUID, spaceId: UUID) => ({
+    canManage: userId === MANAGER && spaceId === childWithId.id,
+  })),
+} as unknown as CanManageUseCase;
+const users = {
+  authenticationProfile: vi.fn(async () => ({ globalRole: GlobalRole.USER })),
+} as unknown as UserAccountService;
+
+const authorization = new SpaceAuthorizationGatewayImpl(canManage, users, spaces, schools);
+const access = new SpaceReadAccess(spaces, memberships, schools, authorization);
+const actor = (id: UUID) => ({ id, globalRole: GlobalRole.USER });
+
+describe('Délégation de l’administration (§4.5)', () => {
+  it('l’administrateur d’école gère tout l’arbre de son école, pas celui d’une autre', async () => {
+    expect(await authorization.canManageSpace(ADMIN, root.id!)).toBe(true);
+    expect(await authorization.canManageSpace(ADMIN, childWithId.id!)).toBe(true);
+    expect(await authorization.canManageSpace(ADMIN, otherRoot.id!)).toBe(false);
+  });
+
+  it('le gestionnaire d’un espace le gère, mais pas ses parents', async () => {
+    expect(await authorization.canManageSpace(MANAGER, childWithId.id!)).toBe(true);
+    await expect(authorization.canManageSpaceOrThrow(MANAGER, root.id!)).rejects.toBeInstanceOf(
+      SpaceManagementForbiddenException,
+    );
+  });
+
+  it('donne à chacun ses points d’entrée dans le portail', async () => {
+    expect((await access.managedSpaces(actor(ADMIN))).map((s) => s.id)).toEqual([root.id]);
+    expect((await access.managedSpaces(actor(MANAGER))).map((s) => s.id)).toEqual([childWithId.id]);
+    expect(await access.managedSpaces(actor(STUDENT))).toEqual([]);
+    expect(
+      (await access.managedSpaces({ id: STUDENT, globalRole: GlobalRole.SUPER_ADMIN })).map((s) => s.id),
+    ).toEqual([root.id, otherRoot.id]);
+  });
+
+  it('réserve la lecture de l’arbre aux membres de l’école', async () => {
+    await expect(access.assertCanReadSchool(actor(STUDENT), SCHOOL)).resolves.toBeUndefined();
+    await expect(access.assertCanReadSchool(actor(STUDENT), OTHER_SCHOOL)).rejects.toBeInstanceOf(
+      SpaceAccessForbiddenException,
+    );
+    await expect(access.assertCanReadSpace(actor(STUDENT), otherRoot.id!)).rejects.toBeInstanceOf(
+      SpaceAccessForbiddenException,
+    );
+  });
+});

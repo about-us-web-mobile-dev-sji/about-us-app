@@ -72,6 +72,10 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.UNPROCESSABLE_ENTITY;
         message = 'User is not an active member of the school of this space';
         break;
+      case 'SPACE_ACCESS_FORBIDDEN':
+        status = HttpStatus.FORBIDDEN;
+        message = 'User cannot read this space';
+        break;
       case 'SPACE_MANAGEMENT_FORBIDDEN':
         status = HttpStatus.FORBIDDEN;
         message = 'User cannot manage this space';

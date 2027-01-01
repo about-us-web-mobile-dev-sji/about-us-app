@@ -39,6 +39,18 @@ export class SchoolAccessService {
     );
   }
 
+  /** True when the user is the ACTIVE administrator of the school. */
+  async isSchoolAdmin(userId: string, schoolId: string): Promise<boolean> {
+    const membership = await this.memberships.findBySchoolAndUser(schoolId, userId);
+    return membership?.status === MembershipStatus.ACTIVE && membership.isAdmin;
+  }
+
+  /** Schools the user administers (ACTIVE admin membership). */
+  async administeredSchoolIds(userId: string): Promise<string[]> {
+    const memberships = await this.memberships.findActiveByUser(userId);
+    return memberships.filter((m) => m.isAdmin).map((m) => m.schoolId);
+  }
+
   /** True when the user holds an ACTIVE membership in the school. */
   async isActiveMember(userId: string, schoolId: string): Promise<boolean> {
     const membership = await this.memberships.findBySchoolAndUser(schoolId, userId);

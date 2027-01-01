@@ -23,6 +23,8 @@ function build(isActiveMember: boolean) {
   const schools: SchoolMembershipGateway = {
     readableSchoolIds: vi.fn(async () => new Set<string>()),
     isActiveMember: vi.fn(async () => isActiveMember),
+    isSchoolAdmin: vi.fn(async () => false),
+    administeredSchoolIds: vi.fn(async () => []),
   };
   return { useCase: new AddMemberUseCase(spaces, memberships, auth, schools), memberships, schools };
 }

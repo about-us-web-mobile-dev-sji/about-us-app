@@ -50,6 +50,7 @@ import { SpaceAuthorizationGatewayImpl } from './infrastructure/services/space-a
 import { UserAccountService } from '../user/application/user-account.service.js';
 import { APP_FILTER } from '@nestjs/core';
 import { ReadableSpacesResolver } from './application/services/readable-spaces.resolver.js';
+import { SpaceReadAccess } from './application/services/space-read-access.js';
 import { SchoolModule } from '../school/school.module.js';
 import { SchoolAccessService } from '../school/application/services/school-access.service.js';
 import {
@@ -109,9 +110,23 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: SPACE_AUTHORIZATION_GATEWAY,
-      useFactory: (canManage: CanManageUseCase, users: UserAccountService) =>
-        new SpaceAuthorizationGatewayImpl(canManage, users),
-      inject: [CanManageUseCase, UserAccountService],
+      useFactory: (
+        canManage: CanManageUseCase,
+        users: UserAccountService,
+        spaces: SpaceRepository,
+        schools: SchoolMembershipGateway,
+      ) => new SpaceAuthorizationGatewayImpl(canManage, users, spaces, schools),
+      inject: [CanManageUseCase, UserAccountService, SPACE_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY],
+    },
+    {
+      provide: SpaceReadAccess,
+      useFactory: (
+        spaces: SpaceRepository,
+        memberships: SpaceMembershipRepository,
+        schools: SchoolMembershipGateway,
+        authorization: SpaceAuthorizationGateway,
+      ) => new SpaceReadAccess(spaces, memberships, schools, authorization),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY, SPACE_AUTHORIZATION_GATEWAY],
     },
     {
       provide: EnsureSchoolRootUseCase,
