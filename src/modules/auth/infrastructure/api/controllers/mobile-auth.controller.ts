@@ -1,3 +1,4 @@
+import { Public } from '../decorators/public.decorator.js';
 import {
   Body,
   Controller,
@@ -22,6 +23,7 @@ import { accessToken } from '../auth-transport.js';
 import { InvalidAuthRequestException } from '../../../domain/exceptions/invalid-auth-request.exception.js';
 
 
+@Public()
 @Controller('auth/mobile')
 export class MobileAuthController {
 

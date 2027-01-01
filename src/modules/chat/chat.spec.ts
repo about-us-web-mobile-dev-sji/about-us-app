@@ -13,6 +13,7 @@ import { SpaceKind } from '../spaces/domain/enums/space-kind.js';
 import { SpaceStatus } from '../spaces/domain/enums/space-status.js';
 import type { SpaceMembershipRepository } from '../spaces/domain/repositories/i-space-membership.repository.js';
 import type { SpaceRepository } from '../spaces/domain/repositories/i-space.repository.js';
+import type { SchoolMembershipGateway } from '../spaces/application/ports/school-membership.gateway.js';
 import { SpacePath } from '../spaces/domain/value-objects/space-path.js';
 import { GlobalRole } from '../user/domain/enum/global-role.enum.js';
 import type {
@@ -20,7 +21,7 @@ import type {
   AiChatRequest,
   AiChatResponse,
 } from './application/gateways/i-ai-chat.gateway.js';
-import { ChatScopeResolver } from './application/services/chat-scope.resolver.js';
+import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
@@ -39,8 +40,15 @@ const GROUP_A1 = randomUUID();
 const CLASS_B = randomUUID();
 const OTHER_ROOT = randomUUID();
 const DELETED_CHILD = randomUUID();
+const ARCHIVED = randomUUID();
+const UNDER_ARCHIVED = randomUUID();
 
-function space(id: UUID, path: string, deleted = false): Space {
+function space(
+  id: UUID,
+  path: string,
+  deleted = false,
+  status = SpaceStatus.ACTIVE,
+): Space {
   return Space.reconstitute({
     id,
     schoolId: ROOT,
@@ -51,7 +59,7 @@ function space(id: UUID, path: string, deleted = false): Space {
     name: id,
     description: null,
     memberDesignation: null,
-    status: SpaceStatus.ACTIVE,
+    status,
     version: 1,
     createdAt: new Date(),
     updatedAt: new Date(),
@@ -67,6 +75,8 @@ const ALL_SPACES = [
   space(CLASS_B, `/${ROOT}/${CLASS_B}`),
   space(OTHER_ROOT, `/${OTHER_ROOT}`),
   space(DELETED_CHILD, `/${ROOT}/${CLASS_A}/${DELETED_CHILD}`, true),
+  space(ARCHIVED, `/${ROOT}/${ARCHIVED}`, false, SpaceStatus.ARCHIVED),
+  space(UNDER_ARCHIVED, `/${ROOT}/${ARCHIVED}/${UNDER_ARCHIVED}`),
 ];
 
 function membership(spaceId: UUID, status = SpaceMembershipStatus.ACTIVE): SpaceMembership {
@@ -92,9 +102,14 @@ function fakeScopeRepository(activeSpaceIds: UUID[]) {
       activeSpaceIds.map((spaceId) => membership(spaceId)),
     ),
   };
+  const schools: SchoolMembershipGateway = {
+    readableSchoolIds: vi.fn(async () => new Set<string>([ROOT])),
+    isActiveMember: vi.fn(async () => true),
+  };
   return {
     spaces: spaces as SpaceRepository,
     memberships: memberships as SpaceMembershipRepository,
+    schools,
   };
 }
 
@@ -134,25 +149,96 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('ChatScopeResolver', () => {
-  it('donne à un MEMBER actif son espace et tous ses descendants non supprimés', async () => {
-    const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
+describe('ReadableSpacesResolver', () => {
+  it('donne à un MEMBER actif son espace et tous ses ancêtres, sans les descendants', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
 
-    expect([...allowed].sort()).toEqual([CLASS_A, GROUP_A1].sort());
+    expect(allowed).toEqual([ROOT, CLASS_A, GROUP_A1]);
+  });
+
+  it('ne donne pas les descendants ni les espaces frères', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([CLASS_A]);
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, CLASS_A]);
+    expect(allowed).not.toContain(GROUP_A1);
+    expect(allowed).not.toContain(CLASS_B);
+    expect(allowed).not.toContain(OTHER_ROOT);
+  });
+
+  it('limite un membre de la racine à la racine', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([ROOT]);
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT]);
+  });
+
+  it('réunit les ancêtres de plusieurs memberships sans doublon', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1, CLASS_B]);
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, CLASS_A, GROUP_A1, CLASS_B]);
+  });
+
+  it('exclut les espaces archivés ou supprimés', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([UNDER_ARCHIVED, DELETED_CHILD]);
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([ROOT, UNDER_ARCHIVED]);
+  });
+
+  it('ne donne rien si l’utilisateur n’est plus membre actif de l’école', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
+    vi.mocked(schools.readableSchoolIds).mockResolvedValue(new Set());
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([]);
+  });
+
+  it('ignore les espaces d’une école où l’utilisateur n’est pas membre actif', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
+    vi.mocked(schools.readableSchoolIds).mockResolvedValue(new Set([randomUUID()]));
+
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
+      USER_ID,
+      GlobalRole.USER,
+    );
+
+    expect(allowed).toEqual([]);
   });
 
   it('ignore les memberships REMOVED', async () => {
-    const { spaces, memberships } = fakeScopeRepository([]);
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
     vi.mocked(memberships.findMembershipsByUser).mockResolvedValue([
       membership(CLASS_A, SpaceMembershipStatus.REMOVED),
     ]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -161,14 +247,15 @@ describe('ChatScopeResolver', () => {
   });
 
   it('donne tous les espaces à un SUPER_ADMIN', async () => {
-    const { spaces, memberships } = fakeScopeRepository([]);
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(
       USER_ID,
       GlobalRole.SUPER_ADMIN,
     );
 
-    expect(allowed).toHaveLength(ALL_SPACES.length - 1);
+    expect(allowed).toHaveLength(ALL_SPACES.length - 2);
+    expect(allowed).not.toContain(ARCHIVED);
     expect(allowed).toContain(OTHER_ROOT);
     expect(allowed).not.toContain(DELETED_CHILD);
   });
@@ -176,10 +263,10 @@ describe('ChatScopeResolver', () => {
 
 describe('SendChat', () => {
   function build(activeSpaceIds: UUID[], resourceSpaces: Record<string, UUID> = {}) {
-    const { spaces, memberships } = fakeScopeRepository(activeSpaceIds);
+    const { spaces, memberships, schools } = fakeScopeRepository(activeSpaceIds);
     const aiChat = new RecordingAiChat();
     const useCase = new SendChat(
-      new ChatScopeResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships, schools),
       fakeMedias(resourceSpaces),
       aiChat,
     );
@@ -187,7 +274,7 @@ describe('SendChat', () => {
   }
 
   it('transmet explicitement allowedEspaceIds sans espace précisé', async () => {
-    const { useCase, aiChat } = build([CLASS_A]);
+    const { useCase, aiChat } = build([GROUP_A1]);
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
@@ -197,32 +284,32 @@ describe('SendChat', () => {
     expect(aiChat.requests).toEqual([
       {
         messages: MESSAGES,
-        allowedEspaceIds: [CLASS_A, GROUP_A1],
+        allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
         espaceId: undefined,
         resourceIds: undefined,
       },
     ]);
   });
 
-  it('conserve espaceId et resourceIds lorsqu’ils sont dans le périmètre', async () => {
+  it('conserve espaceId et resourceIds d’un espace parent du membre', async () => {
     const resourceId = randomUUID();
-    const { useCase, aiChat } = build([CLASS_A], { [resourceId]: GROUP_A1 });
+    const { useCase, aiChat } = build([GROUP_A1], { [resourceId]: CLASS_A });
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
-      { messages: MESSAGES, espaceId: GROUP_A1, resourceIds: [resourceId] },
+      { messages: MESSAGES, espaceId: CLASS_A, resourceIds: [resourceId] },
     );
 
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
-      espaceId: GROUP_A1,
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
+      espaceId: CLASS_A,
       resourceIds: [resourceId],
     });
     expect(aiChat.requests[0].noContext).toBeUndefined();
   });
 
   it('demande une réponse sans contexte si espaceId est hors périmètre', async () => {
-    const { useCase, aiChat } = build([CLASS_A]);
+    const { useCase, aiChat } = build([GROUP_A1]);
 
     await useCase.handle(
       { id: USER_ID, globalRole: GlobalRole.USER },
@@ -232,7 +319,7 @@ describe('SendChat', () => {
     expect(aiChat.requests).toEqual([
       {
         messages: MESSAGES,
-        allowedEspaceIds: [CLASS_A, GROUP_A1],
+        allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
         noContext: true,
       },
     ]);
@@ -241,7 +328,7 @@ describe('SendChat', () => {
   it('demande une réponse sans contexte si un resourceId est hors périmètre ou inconnu', async () => {
     const inScope = randomUUID();
     const outOfScope = randomUUID();
-    const { useCase, aiChat } = build([CLASS_A], {
+    const { useCase, aiChat } = build([GROUP_A1], {
       [inScope]: CLASS_A,
       [outOfScope]: CLASS_B,
     });
@@ -252,7 +339,7 @@ describe('SendChat', () => {
     );
 
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
       noContext: true,
     });
     expect(aiChat.requests[0].resourceIds).toBeUndefined();
@@ -338,10 +425,10 @@ describe('HttpAiChat', () => {
 
 describe('POST /chat', () => {
   it('authentifie, valide le corps et transmet l’identité de l’utilisateur', async () => {
-    const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
+    const { spaces, memberships, schools } = fakeScopeRepository([GROUP_A1]);
     const aiChat = new RecordingAiChat();
     const sendChat = new SendChat(
-      new ChatScopeResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships, schools),
       fakeMedias({}),
       aiChat,
     );
@@ -356,8 +443,8 @@ describe('POST /chat', () => {
     })
       .overrideGuard(AuthGuard)
       .useValue({
-        canActivate: (context: { switchToHttp: () => { getRequest: () => unknown } }) => {
-          const req = context.switchToHttp().getRequest<{ auth: unknown }>();
+        canActivate: (context: { switchToHttp: () => { getRequest: () => { auth: unknown } } }) => {
+          const req = context.switchToHttp().getRequest();
           req.auth = {
             user: { id: USER_ID, email: 'user@example.com', globalRole: GlobalRole.USER },
             subjectId: USER_ID,
@@ -377,7 +464,7 @@ describe('POST /chat', () => {
     expect(ok.status).toBe(200);
     expect(ok.body).toEqual({ message: { role: 'model', content: 'Réponse' } });
     expect(aiChat.requests[0]).toMatchObject({
-      allowedEspaceIds: [CLASS_A, GROUP_A1],
+      allowedEspaceIds: [ROOT, CLASS_A, GROUP_A1],
       espaceId: CLASS_A,
     });
 

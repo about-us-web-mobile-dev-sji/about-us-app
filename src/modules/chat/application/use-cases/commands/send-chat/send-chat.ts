@@ -11,7 +11,7 @@ import {
   type AiChatMessage,
   type AiChatResponse,
 } from '../../../gateways/i-ai-chat.gateway.js';
-import { ChatScopeResolver } from '../../../services/chat-scope.resolver.js';
+import { ReadableSpacesResolver } from '../../../../../spaces/application/services/readable-spaces.resolver.js';
 
 export interface SendChatInput {
   messages: AiChatMessage[];
@@ -22,7 +22,7 @@ export interface SendChatInput {
 @Injectable()
 export class SendChat {
   constructor(
-    private readonly scope: ChatScopeResolver,
+    private readonly scope: ReadableSpacesResolver,
     @Inject(MEDIA_REPOSITORY)
     private readonly medias: MediaRepository,
     @Inject(AI_CHAT)

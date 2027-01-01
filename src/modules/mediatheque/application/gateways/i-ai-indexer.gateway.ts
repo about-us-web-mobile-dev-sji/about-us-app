@@ -13,4 +13,6 @@ export interface AiResourceIndexRequest {
 
 export interface AiIndexerGateway {
   notifyResource(request: AiResourceIndexRequest): Promise<void>;
+  /** Removes every passage of the resource from the RAG index. Idempotent. */
+  removeResource(resourceId: UUID): Promise<void>;
 }

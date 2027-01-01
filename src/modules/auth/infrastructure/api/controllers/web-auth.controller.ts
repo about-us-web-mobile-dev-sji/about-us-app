@@ -1,3 +1,4 @@
+import { Public } from '../decorators/public.decorator.js';
 import {
   Body,
   Controller,
@@ -30,6 +31,7 @@ import { toWebSessionResponse } from '../mappers/auth-response.mapper.js';
 import { accessToken } from '../auth-transport.js';
 import { WebSessionCookies } from '../web-session-cookies.js';
 
+@Public()
 @Controller('auth/web')
 export class WebAuthController {
   constructor(

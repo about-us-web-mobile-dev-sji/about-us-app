@@ -16,6 +16,7 @@ import { SCHOOL_REPOSITORY, type SchoolRepository } from './domain/repositories/
 import { SCHOOL_MEMBERSHIP_REPOSITORY, type SchoolMembershipRepository } from './domain/repositories/i-school-membership.repository.js';
 import { SCHOOL_INVITATION_REPOSITORY, type SchoolInvitationRepository } from './domain/repositories/i-school-invitation.repository.js';
 import { SchoolAuthorizationService } from './application/services/school-authorization.service.js';
+import { SchoolAccessService } from './application/services/school-access.service.js';
 import { CreateSchoolUseCase } from './application/use-cases/commands/create-school/create-school.js';
 import { UpdateSchoolUseCase } from './application/use-cases/commands/update-school/update-school.js';
 import { ToggleSchoolStatus } from './application/use-cases/commands/toggle-school-status/toggle-school-status.js';
@@ -75,6 +76,12 @@ import {
       provide: SCHOOL_INVITATION_REPOSITORY,
       useFactory: (repo: Repository<SchoolInvitationEntity>) => new TypeormSchoolInvitationRepository(repo),
       inject: [getRepositoryToken(SchoolInvitationEntity)],
+    },
+    {
+      provide: SchoolAccessService,
+      useFactory: (memberships: SchoolMembershipRepository, schools: SchoolRepository) =>
+        new SchoolAccessService(memberships, schools),
+      inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SCHOOL_REPOSITORY],
     },
     {
       provide: SchoolAuthorizationService,
@@ -235,6 +242,7 @@ import {
     },
   ],
   exports: [
+    SchoolAccessService,
     CreateSchoolUseCase,
     ReplaceSchoolAdministratorUseCase,
     ListSchoolsUseCase,

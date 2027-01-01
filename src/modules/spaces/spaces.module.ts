@@ -49,6 +49,14 @@ import {
 import { SpaceAuthorizationGatewayImpl } from './infrastructure/services/space-authorization.gateway.js';
 import { UserAccountService } from '../user/application/user-account.service.js';
 import { APP_FILTER } from '@nestjs/core';
+import { ReadableSpacesResolver } from './application/services/readable-spaces.resolver.js';
+import { SchoolModule } from '../school/school.module.js';
+import { SchoolAccessService } from '../school/application/services/school-access.service.js';
+import {
+  SCHOOL_MEMBERSHIP_GATEWAY,
+  type SchoolMembershipGateway,
+} from './application/ports/school-membership.gateway.js';
+import { SchoolMembershipGatewayImpl } from './infrastructure/services/school-membership.gateway.js';
 import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filter.js';
 
 @Module({
@@ -57,6 +65,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     TypeOrmModule.forFeature([SpaceEntity, SpaceMembershipEntity]),
     AuthModule,
     UserModule,
+    SchoolModule,
   ],
   controllers: [SpaceController, SpaceMembershipController, SpaceDesignationController],
   exports: [
@@ -70,8 +79,16 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     GetSchoolTreeUseCase,
     SPACE_REPOSITORY,
     SPACE_MEMBERSHIP_REPOSITORY,
+    SPACE_AUTHORIZATION_GATEWAY,
+    ReadableSpacesResolver,
   ],
   providers: [
+    {
+      provide: SCHOOL_MEMBERSHIP_GATEWAY,
+      useFactory: (schools: SchoolAccessService) => new SchoolMembershipGatewayImpl(schools),
+      inject: [SchoolAccessService],
+    },
+    ReadableSpacesResolver,
     {
       provide: SPACE_REPOSITORY,
       useFactory: (repo: Repository<SpaceEntity>) =>
@@ -147,8 +164,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
         spaces: SpaceRepository,
         memberships: SpaceMembershipRepository,
         auth: SpaceAuthorizationGateway,
-      ) => new AddMemberUseCase(spaces, memberships, auth),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY],
+        schools: SchoolMembershipGateway,
+      ) => new AddMemberUseCase(spaces, memberships, auth, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SPACE_AUTHORIZATION_GATEWAY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: RemoveMemberUseCase,
