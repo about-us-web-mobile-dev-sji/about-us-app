@@ -76,7 +76,10 @@ describe('ReplaceMedia', () => {
     const output = await replace.handle({ ...body, id: media.id!, actorId: ACTOR });
 
     expect(output).toMatchObject({ id: media.id, version: '2', previousVersion: '1', nom: 'Règlement.pdf' });
-    expect(persistence.store).toHaveBeenCalledWith(expect.objectContaining({ espaceId: ESPACE, nom: 'Règlement.pdf' }));
+    expect(persistence.store).toHaveBeenCalledWith(
+      expect.objectContaining({ espaceId: ESPACE, nom: 'Règlement.pdf' }),
+      { replacing: media.id },
+    );
     expect(history[0]).toMatchObject({
       mediaId: media.id,
       version: '1',

@@ -25,6 +25,11 @@ export class TypeormMediaRepository implements MediaRepository {
     return entity ? MediaMapper.toDomain(entity) : null;
   }
 
+  async findBySha256InEspace(espaceId: UUID, sha256: string): Promise<MediaAggregate | null> {
+    const entity = await this.repo.findOneBy({ espaceId, sha256 });
+    return entity ? MediaMapper.toDomain(entity) : null;
+  }
+
   async findByEspaceId(
     espaceId: UUID,
     search?: string,

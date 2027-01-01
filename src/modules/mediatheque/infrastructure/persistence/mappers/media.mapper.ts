@@ -14,6 +14,7 @@ export class MediaMapper {
       categorie: entity.categorie,
       storageKey: entity.storageKey,
       version: entity.version || '1',
+      sha256: entity.sha256 ?? null,
       createdAt: entity.createdAt,
     };
     if (entity.espaceId) {
@@ -36,6 +37,7 @@ export class MediaMapper {
     entity.categorie = primitives.categorie;
     entity.storageKey = primitives.storageKey;
     entity.version = primitives.version;
+    entity.sha256 = primitives.sha256 ?? null;
     entity.createdAt = primitives.createdAt;
     entity.espaceId =
       'espaceId' in primitives

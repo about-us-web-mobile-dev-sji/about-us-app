@@ -57,7 +57,7 @@ export class ReplaceMedia {
       fileName: input.fileName,
       body,
       espaceId: previous.espaceId,
-    });
+    }, { replacing: previous.id });
 
     await this.versions.save({
       id: randomUUID(),

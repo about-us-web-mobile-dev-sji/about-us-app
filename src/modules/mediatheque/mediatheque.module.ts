@@ -1,4 +1,6 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
+import { VIRUS_SCANNER, type VirusScannerGateway } from './application/gateways/i-virus-scanner.gateway.js';
+import { ClamdVirusScanner } from './infrastructure/antivirus/clamd-virus-scanner.js';
 import { APP_FILTER } from '@nestjs/core';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
@@ -80,6 +82,18 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
   controllers: [MediathequeController, InternalResourceController],
   exports: [AI_SERVICE_CONFIG, MEDIA_REPOSITORY],
   providers: [
+    {
+      // Antivirus (§5.2) : actif dès que CLAMAV_HOST est défini ; sinon aucun scan.
+      provide: VIRUS_SCANNER,
+      useFactory: () => {
+        const host = process.env.CLAMAV_HOST?.trim();
+        if (!host) {
+          new Logger('Mediatheque').warn('CLAMAV_HOST is not set: uploaded files are not scanned for viruses');
+          return null;
+        }
+        return new ClamdVirusScanner(host, Number(process.env.CLAMAV_PORT ?? 3310));
+      },
+    },
     { provide: APP_FILTER, useClass: MediathequeExceptionFilter },
     { provide: MEDIATHEQUE_CONFIG, useFactory: () => mediathequeConfig() },
     {
@@ -156,13 +170,15 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
         MEDIA_REPOSITORY,
         MEDIATHEQUE_CONFIG,
         ResourceIndexNotifier,
+        VIRUS_SCANNER,
       ],
       useFactory: (
         storage: ObjectStorageGateway,
         medias: MediaRepository,
         config: MediathequeConfig,
         notifier: ResourceIndexNotifier,
-      ) => new MediaPersistenceService(storage, medias, config, notifier),
+        scanner: VirusScannerGateway | null,
+      ) => new MediaPersistenceService(storage, medias, config, notifier, scanner ?? undefined),
     },
     {
       provide: RequestPresignedUrl,

@@ -1,4 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type { VirusScannerGateway } from '../gateways/i-virus-scanner.gateway.js';
+import {
+  DuplicateMediaException,
+  InfectedMediaException,
+  VirusScanUnavailableException,
+} from '../../domain/exceptions/media-ingestion.exceptions.js';
 import type { UUID } from 'node:crypto';
 import { Media } from '../../domain/entities/media.entity.js';
 import { Ressource } from '../../domain/entities/ressource.entity.js';
@@ -25,6 +31,7 @@ export interface StoredFile {
   typeFichier: string;
   categorie: MediaCategorie;
   storageKey: string;
+  sha256: string;
 }
 
 export interface PersistMediaOutput {
@@ -57,13 +64,14 @@ export class MediaPersistenceService {
     private readonly medias: MediaRepository,
     private readonly config: MediathequeConfig,
     private readonly notifier: ResourceIndexNotifier,
+    private readonly scanner?: VirusScannerGateway,
   ) {}
 
   /**
    * Validates a file (name, size, category vs MIME type) and uploads it.
    * Used for a new media and for a new version of an existing one.
    */
-  async store(input: PersistMediaInput): Promise<StoredFile> {
+  async store(input: PersistMediaInput, options: { replacing?: string } = {}): Promise<StoredFile> {
     const nom = input.nom?.trim();
     if (!nom) throw new InvalidMediaException('nom is required');
     if (!input.body?.byteLength) {
@@ -76,6 +84,16 @@ export class MediaPersistenceService {
     }
 
     this.assertCategorieMatchesMime(input.categorie, input.mimeType);
+
+    // Ingestion (§5.2): fingerprint, duplicate check in the space, antivirus.
+    const sha256 = createHash('sha256').update(input.body).digest('hex');
+    if (input.espaceId) {
+      const duplicate = await this.medias.findBySha256InEspace(input.espaceId, sha256);
+      if (duplicate && duplicate.id !== options.replacing) {
+        throw new DuplicateMediaException({ id: duplicate.id!, nom: duplicate.nom });
+      }
+    }
+    await this.assertClean(input.body);
 
     const mimeType = input.mimeType.trim().toLowerCase();
     const ext = extensionFor(mimeType, input.fileName);
@@ -92,7 +110,19 @@ export class MediaPersistenceService {
       typeFichier: mimeType,
       categorie: input.categorie,
       storageKey: key,
+      sha256,
     };
+  }
+
+  private async assertClean(body: Buffer): Promise<void> {
+    if (!this.scanner) return;
+    let result;
+    try {
+      result = await this.scanner.scan(body);
+    } catch {
+      throw new VirusScanUnavailableException();
+    }
+    if (!result.clean) throw new InfectedMediaException(result.signature);
   }
 
   async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {

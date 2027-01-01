@@ -268,6 +268,7 @@ describe('mediatheque -> AI service communication', () => {
       deleteObject: vi.fn(),
     } as unknown as ObjectStorageGateway;
     const medias = {
+      findBySha256InEspace: vi.fn(async () => null),
       save: vi.fn().mockImplementation(async (m: MediaAggregate) => m),
       findByStorageKey: vi.fn().mockResolvedValue(null),
     } as unknown as MediaRepository;
@@ -347,6 +348,7 @@ describe('mediatheque -> AI service communication', () => {
       publicUrl: (key: string) => `${PUBLIC_BASE_URL}/${key}`,
     } as unknown as ObjectStorageGateway;
     const medias = {
+      findBySha256InEspace: vi.fn(async () => null),
       save: vi.fn().mockImplementation(async (m: MediaAggregate) => m),
     } as unknown as MediaRepository;
     const persistence = new MediaPersistenceService(
