@@ -44,7 +44,12 @@ const PHOTO_MIMES = new Set([
   'image/png',
   'image/gif',
   'image/webp',
+  'image/heic',
+  'image/heif',
 ]);
+
+/** Photo formats stored as they are (cahier des charges §4.1: JPEG, PNG, HEIC). */
+const PHOTO_UPLOAD_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 
 export class MediaPersistenceService {
   constructor(
@@ -119,10 +124,10 @@ export class MediaPersistenceService {
     mimeType: string,
   ): void {
     if (categorie === MediaCategorie.PHOTO) {
-      // La conversion WebP est faite côté frontend avant l'envoi.
-      if (mimeType !== 'image/webp') {
+      // The browser may convert to WebP to save space; the original format is accepted too.
+      if (!PHOTO_UPLOAD_MIMES.has(mimeType)) {
         throw new InvalidMediaException(
-          'photo category requires image/webp (convert on the client before upload)',
+          'photo category accepts JPEG, PNG, HEIC, HEIF or WebP images',
         );
       }
       return;
@@ -157,6 +162,10 @@ function extensionFor(mimeType: string, fileName: string): string {
       return 'gif';
     case 'image/webp':
       return 'webp';
+    case 'image/heic':
+      return 'heic';
+    case 'image/heif':
+      return 'heif';
     case 'application/pdf':
       return 'pdf';
     default:
