@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { UserModule } from '../user/user.module.js';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
@@ -65,7 +65,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     TypeOrmModule.forFeature([SpaceEntity, SpaceMembershipEntity]),
     AuthModule,
     UserModule,
-    SchoolModule,
+    forwardRef(() => SchoolModule),
   ],
   controllers: [SpaceController, SpaceMembershipController, SpaceDesignationController],
   exports: [
