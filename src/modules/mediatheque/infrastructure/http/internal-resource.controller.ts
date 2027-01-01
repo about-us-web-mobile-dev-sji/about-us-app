@@ -2,22 +2,22 @@ import {
   Body,
   Controller,
   Post,
-  Req,
   UseGuards,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import {
-  AuthGuard,
-  type AuthenticatedRequest,
-} from '../../../auth/infrastructure/api/guard/auth.guard.js';
-import { verifyWebOrigin } from '../../../auth/infrastructure/api/auth-transport.js';
+import { Public } from '../../../auth/infrastructure/api/decorators/public.decorator.js';
 import { RegisterInternalResource } from '../../application/use-cases/commands/register-internal-resource/register-internal-resource.js';
 import { RegisterInternalResourceDto } from './dto/register-internal-resource.dto.js';
+import { InternalServiceGuard } from './internal-service.guard.js';
 
+/**
+ * Called by the AI service only. Not a user route: no session is checked
+ * (@Public), the shared internal token is required instead.
+ */
+@Public()
 @Controller('internal')
-@UseGuards(AuthGuard)
+@UseGuards(InternalServiceGuard)
 @UsePipes(
   new ValidationPipe({
     transform: true,
@@ -26,19 +26,10 @@ import { RegisterInternalResourceDto } from './dto/register-internal-resource.dt
   }),
 )
 export class InternalResourceController {
-  constructor(
-    private readonly registerInternalResource: RegisterInternalResource,
-    private readonly config: ConfigService,
-  ) {}
+  constructor(private readonly registerInternalResource: RegisterInternalResource) {}
 
   @Post('resource')
-  register(
-    @Req() req: AuthenticatedRequest,
-    @Body() body: RegisterInternalResourceDto,
-  ) {
-    if (req.cookies?.access_token) {
-      verifyWebOrigin(req, this.config.getOrThrow<string>('auth.webOrigin'));
-    }
+  register(@Body() body: RegisterInternalResourceDto) {
     return this.registerInternalResource.handle(body);
   }
 }
