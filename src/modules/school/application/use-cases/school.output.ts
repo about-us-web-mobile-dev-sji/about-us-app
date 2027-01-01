@@ -13,6 +13,7 @@ export interface SchoolOutput {
   email: string | null;
   website: string | null;
   logo: string | null;
+  allowedDomains?: string[];
   status: SchoolStatus;
   createdAt: Date;
   updatedAt: Date;

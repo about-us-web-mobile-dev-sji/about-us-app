@@ -78,10 +78,22 @@ export const inMemoryMemberships = (initial: SchoolMembership[]) => {
   };
 };
 
-export const schoolsRepo = (status: SchoolStatus = SchoolStatus.ACTIVE, found = true) =>
+export const schoolsRepo = (
+  status: SchoolStatus = SchoolStatus.ACTIVE,
+  found = true,
+  allowedDomains: string[] = [],
+) =>
   ({
     findById: async () =>
-      found ? { status, name: 'École test', toPrimitives: () => ({ name: 'École test' }) } : null,
+      found
+        ? {
+            status,
+            name: 'École test',
+            toPrimitives: () => ({ name: 'École test' }),
+            acceptsEmail: (email: string) =>
+              allowedDomains.length === 0 || allowedDomains.includes(email.split('@').pop() ?? ''),
+          }
+        : null,
   }) as unknown as SchoolRepository;
 
 export const authorizationFor = (
@@ -92,10 +104,10 @@ export const authorizationFor = (
 // Ready-made world: memberships + authorization over an ACTIVE school.
 export const world = (
   members: SchoolMembership[],
-  options: { schoolStatus?: SchoolStatus } = {},
+  options: { schoolStatus?: SchoolStatus; allowedDomains?: string[] } = {},
 ) => {
   const memberships = inMemoryMemberships(members);
-  const schools = schoolsRepo(options.schoolStatus);
+  const schools = schoolsRepo(options.schoolStatus, true, options.allowedDomains);
   return {
     memberships,
     schools,

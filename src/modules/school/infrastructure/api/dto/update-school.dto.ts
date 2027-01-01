@@ -1,4 +1,4 @@
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateSchoolDto {
   @IsOptional()
@@ -25,4 +25,12 @@ export class UpdateSchoolDto {
   @IsString()
   @MaxLength(500)
   logo?: string | null;
+
+  /** Google Workspace domains allowed in the school (e.g. "ecole.cm"); [] removes the restriction. */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(253, { each: true })
+  allowedDomains?: string[];
 }

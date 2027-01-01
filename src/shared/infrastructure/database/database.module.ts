@@ -8,6 +8,7 @@ import { CreateMediathequeSchema1791400000000 } from './migrations/1791400000000
 import { AddMediaNomCategorie1791500000000 } from './migrations/1791500000000-AddMediaNomCategorie.js';
 import { AddMediaVersion1791600000000 } from './migrations/1791600000000-AddMediaVersion.js';
 import { AddMediaDeletedAt1791700000000 } from './migrations/1791700000000-AddMediaDeletedAt.js';
+import { AddSchoolAllowedDomains1792100000000 } from './migrations/1792100000000-AddSchoolAllowedDomains.js';
 
 /** Applied in order at start-up, before any query (and before synchronize). */
 const MIGRATIONS = [
@@ -16,6 +17,7 @@ const MIGRATIONS = [
   AddMediaNomCategorie1791500000000,
   AddMediaVersion1791600000000,
   AddMediaDeletedAt1791700000000,
+  AddSchoolAllowedDomains1792100000000,
 ];
 
 @Module({

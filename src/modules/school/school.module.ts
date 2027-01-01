@@ -79,9 +79,12 @@ import {
     },
     {
       provide: SchoolAccessService,
-      useFactory: (memberships: SchoolMembershipRepository, schools: SchoolRepository) =>
-        new SchoolAccessService(memberships, schools),
-      inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SCHOOL_REPOSITORY],
+      useFactory: (
+        memberships: SchoolMembershipRepository,
+        schools: SchoolRepository,
+        users: UserAccountService,
+      ) => new SchoolAccessService(memberships, schools, users),
+      inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SCHOOL_REPOSITORY, UserAccountService],
     },
     {
       provide: SchoolAuthorizationService,
