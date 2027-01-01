@@ -6,6 +6,7 @@ import type { SpaceMembershipRepository } from '../../domain/repositories/i-spac
 import type { Space } from '../../domain/entities/space.js';
 import type { SchoolMembershipGateway } from '../ports/school-membership.gateway.js';
 import type { SpaceAuthorizationGateway } from '../ports/space-authorization.gateway.js';
+import type { CanManageUseCase } from '../use-cases/queries/can-manage/can-manage.js';
 
 export interface SpaceActor {
   id: UUID;
@@ -13,8 +14,11 @@ export interface SpaceActor {
 }
 
 /**
- * Reading the tree of a school is reserved to its active members and to the
- * platform administrator; the member lists of a space to those who manage it.
+ * Reading a space is reserved to the active members of its school and to the
+ * platform administrator. The tree is an administration view: the whole tree of
+ * a school to its administrators, the part below a space to those who manage
+ * it (a space manager never sees the spaces above the one it manages). The
+ * member lists of a space go to those who manage it.
  */
 export class SpaceReadAccess {
   constructor(
@@ -22,6 +26,7 @@ export class SpaceReadAccess {
     private readonly memberships: SpaceMembershipRepository,
     private readonly schools: SchoolMembershipGateway,
     private readonly authorization: SpaceAuthorizationGateway,
+    private readonly canManage?: CanManageUseCase,
   ) {}
 
   async assertCanReadSchool(actor: SpaceActor, schoolId: UUID): Promise<void> {
@@ -34,6 +39,27 @@ export class SpaceReadAccess {
   async assertCanReadSpace(actor: SpaceActor, spaceId: UUID): Promise<void> {
     const space = await this.spaces.findByIdOrThrow(spaceId);
     await this.assertCanReadSchool(actor, space.schoolId);
+  }
+
+  /** The whole tree of a school: its administrators and the platform administrator. */
+  async assertCanReadSchoolTree(actor: SpaceActor, schoolId: UUID): Promise<void> {
+    if (actor.globalRole === GlobalRole.SUPER_ADMIN) return;
+    if (!(await this.schools.isSchoolAdmin(actor.id, schoolId))) {
+      throw new SpaceAccessForbiddenException();
+    }
+  }
+
+  /**
+   * The spaces below a space (children, subtree): whoever administers it, the
+   * administrator of its school or the manager of it or of one of its
+   * ancestors. Reading stays allowed in a blocked school, unlike managing.
+   */
+  async assertCanReadBelow(actor: SpaceActor, spaceId: UUID): Promise<void> {
+    if (actor.globalRole === GlobalRole.SUPER_ADMIN) return;
+    const space = await this.spaces.findByIdOrThrow(spaceId);
+    if (await this.schools.isSchoolAdmin(actor.id, space.schoolId)) return;
+    if (this.canManage && (await this.canManage.handle(actor.id, spaceId)).canManage) return;
+    throw new SpaceAccessForbiddenException();
   }
 
   async assertCanManage(actor: SpaceActor, spaceId: UUID): Promise<void> {
