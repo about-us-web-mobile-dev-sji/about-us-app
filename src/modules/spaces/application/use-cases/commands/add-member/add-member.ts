@@ -2,8 +2,9 @@ import { SpaceMembership } from '../../../../domain/entities/space-membership.js
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
+import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { AddMemberInput, AddMemberOutput } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException, SpaceMemberAlreadyExistsException, SpaceManagerAlreadyAssignedException } from '../../../../domain/exceptions/space.exceptions.js';
+import { SpaceNotFoundException, SpaceMemberAlreadyExistsException, SpaceManagerAlreadyAssignedException, SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
 import type { UUID } from 'node:crypto';
 
 export class AddMemberUseCase {
@@ -11,6 +12,7 @@ export class AddMemberUseCase {
     private readonly spaces: SpaceRepository,
     private readonly memberships: SpaceMembershipRepository,
     private readonly auth: SpaceAuthorizationGateway,
+    private readonly schools: SchoolMembershipGateway,
   ) {}
 
   async handle(input: AddMemberInput): Promise<AddMemberOutput> {
@@ -19,6 +21,11 @@ export class AddMemberUseCase {
 
     // 2. Vérifier les droits de l'acteur sur l'espace
     await this.auth.canManageSpaceOrThrow(input.actorId, space.id!);
+
+    // 2b. L'utilisateur doit être membre actif de l'école de l'espace
+    if (!(await this.schools.isActiveMember(input.userId, space.schoolId))) {
+      throw new SpaceMemberNotInSchoolException(input.userId, space.schoolId);
+    }
 
     // 3. Vérifier si l'utilisateur est déjà membre
     const existing = await this.memberships.findBySpaceAndUser(space.id!, input.userId);

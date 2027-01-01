@@ -140,3 +140,12 @@ export class SpaceDeletedException extends SpaceException {
     this.name = 'SpaceDeletedException';
   }
 }
+export class SpaceMemberNotInSchoolException extends SpaceException {
+  constructor(userId: string, schoolId: string) {
+    super(
+      `User ${userId} is not an active member of school ${schoolId}`,
+      'SPACE_MEMBER_NOT_IN_SCHOOL',
+    );
+    this.name = 'SpaceMemberNotInSchoolException';
+  }
+}

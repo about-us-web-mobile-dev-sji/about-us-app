@@ -1,0 +1,11 @@
+import type { UUID } from 'node:crypto';
+
+export const SCHOOL_MEMBERSHIP_GATEWAY = Symbol('SCHOOL_MEMBERSHIP_GATEWAY');
+
+/** What the Espace module needs to know about the user's attachment to a school. */
+export interface SchoolMembershipGateway {
+  /** Schools whose content the user may read (active member, school not disabled). */
+  readableSchoolIds(userId: UUID): Promise<Set<string>>;
+  /** True when the user is an active member of the school. */
+  isActiveMember(userId: UUID, schoolId: UUID): Promise<boolean>;
+}

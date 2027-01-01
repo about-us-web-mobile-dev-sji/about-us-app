@@ -10,6 +10,10 @@ import {
   SPACE_MEMBERSHIP_REPOSITORY,
   type SpaceMembershipRepository,
 } from '../../domain/repositories/i-space-membership.repository.js';
+import {
+  SCHOOL_MEMBERSHIP_GATEWAY,
+  type SchoolMembershipGateway,
+} from '../ports/school-membership.gateway.js';
 
 @Injectable()
 export class ReadableSpacesResolver {
@@ -18,13 +22,16 @@ export class ReadableSpacesResolver {
     private readonly spaces: SpaceRepository,
     @Inject(SPACE_MEMBERSHIP_REPOSITORY)
     private readonly memberships: SpaceMembershipRepository,
+    @Inject(SCHOOL_MEMBERSHIP_GATEWAY)
+    private readonly schools: SchoolMembershipGateway,
   ) {}
 
   /**
    * Espaces dont l'utilisateur peut lire le contenu (chat RAG, médiathèque) : tous les espaces actifs pour un SUPER_ADMIN ;
    * sinon, pour chaque membership ACTIVE, l'espace et tous ses ancêtres jusqu'à
    * la racine de l'école (segments de space.path). Les descendants ne sont pas
-   * inclus. Les espaces supprimés ou archivés sont exclus.
+   * inclus. Les espaces supprimés ou archivés sont exclus, ainsi que ceux des
+   * écoles où l'utilisateur n'est pas membre ACTIVE ou dont l'école est désactivée.
    */
   async resolve(userId: UUID, globalRole: GlobalRole): Promise<UUID[]> {
     const allSpaces = await this.spaces.findAll();
@@ -36,6 +43,9 @@ export class ReadableSpacesResolver {
       .filter((membership) => membership.isActive());
     if (activeMemberships.length === 0) return [];
 
+    const readableSchools = await this.schools.readableSchoolIds(userId);
+    if (readableSchools.size === 0) return [];
+
     const byId = new Map<string, Space>(
       allSpaces.map((space) => [space.id as string, space]),
     );
@@ -43,7 +53,7 @@ export class ReadableSpacesResolver {
     const allowed = new Set<UUID>();
     for (const membership of activeMemberships) {
       const space = byId.get(membership.spaceId);
-      if (!space || !isReadable(space)) continue;
+      if (!space || !isReadable(space) || !readableSchools.has(space.schoolId)) continue;
 
       // Le path contient les identifiants de la racine jusqu'à l'espace lui-même.
       for (const segment of space.path.value.split('/').filter(Boolean)) {
