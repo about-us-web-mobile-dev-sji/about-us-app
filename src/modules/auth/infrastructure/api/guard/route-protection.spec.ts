@@ -93,6 +93,8 @@ describe('@Public() routes', () => {
     'app.controller.ts',
     'modules/auth/infrastructure/api/controllers/mobile-auth.controller.ts',
     'modules/auth/infrastructure/api/controllers/web-auth.controller.ts',
+    // Pas de session utilisateur : protégée par le jeton interne du service IA.
+    'modules/mediatheque/infrastructure/http/internal-resource.controller.ts',
   ];
 
   const root = join(import.meta.dirname, '../../../../..');
