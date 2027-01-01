@@ -9,6 +9,7 @@ import { SchoolMemberRoleChangedEvent } from '../../../events/school-member-role
 import { MembershipStatus } from '../../../../domain/enums/membership-status.enum.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
 import { InvalidReplacementException } from '../../../../domain/exceptions/invalid-replacement.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import { SchoolAdministratorNotFoundException } from '../../../../domain/exceptions/school-administrator-not-found.exception.js';
 
 export class ReplaceSchoolAdministratorUseCase {
@@ -37,9 +38,14 @@ export class ReplaceSchoolAdministratorUseCase {
       throw new SchoolNotFoundException(input.schoolId);
     }
 
-    const newAdminExists = await this.users.exists(input.newAdminUserId);
-    if (!newAdminExists) {
+    const newAdmin = await this.users.authenticationProfile(input.newAdminUserId);
+    if (!newAdmin) {
       throw new SchoolAdministratorNotFoundException(input.newAdminUserId);
+    }
+    // Same rule as invitations: the administrator's address must belong to the
+    // school's allowed domains, when the school restricts them.
+    if (!school.acceptsEmail(newAdmin.email)) {
+      throw new SchoolEmailDomainNotAllowedException();
     }
 
     // The school's administrator is whoever holds a live membership with the
