@@ -21,34 +21,40 @@ export class ChatScopeResolver {
   ) {}
 
   /**
-   * Périmètre de lecture RAG : tous les espaces pour un SUPER_ADMIN, sinon les
-   * espaces des memberships ACTIVE et tous leurs descendants (via space.path).
+   * Périmètre de lecture RAG : tous les espaces actifs pour un SUPER_ADMIN ;
+   * sinon, pour chaque membership ACTIVE, l'espace et tous ses ancêtres jusqu'à
+   * la racine de l'école (segments de space.path). Les descendants ne sont pas
+   * inclus. Les espaces supprimés ou archivés sont exclus.
    */
   async resolve(userId: UUID, globalRole: GlobalRole): Promise<UUID[]> {
     const allSpaces = await this.spaces.findAll();
     if (globalRole === GlobalRole.SUPER_ADMIN) {
-      return allSpaces
-        .filter((space) => !space.isDeleted())
-        .map((space) => space.id!);
+      return allSpaces.filter(isReadable).map((space) => space.id!);
     }
 
     const activeMemberships = (await this.memberships.findMembershipsByUser(userId))
       .filter((membership) => membership.isActive());
+    if (activeMemberships.length === 0) return [];
 
-    const roots: Space[] = [];
-    for (const membership of activeMemberships) {
-      const space = allSpaces.find((candidate) => candidate.id === membership.spaceId);
-      if (space && !space.isDeleted()) roots.push(space);
-    }
-    if (roots.length === 0) return [];
+    const byId = new Map<string, Space>(
+      allSpaces.map((space) => [space.id as string, space]),
+    );
 
     const allowed = new Set<UUID>();
-    for (const space of allSpaces) {
-      if (space.isDeleted()) continue;
-      if (roots.some((root) => space.path.isDescendantOf(root.path))) {
-        allowed.add(space.id!);
+    for (const membership of activeMemberships) {
+      const space = byId.get(membership.spaceId);
+      if (!space || !isReadable(space)) continue;
+
+      // Le path contient les identifiants de la racine jusqu'à l'espace lui-même.
+      for (const segment of space.path.value.split('/').filter(Boolean)) {
+        const ancestor = byId.get(segment);
+        if (ancestor && isReadable(ancestor)) allowed.add(ancestor.id!);
       }
     }
     return [...allowed];
   }
+}
+
+function isReadable(space: Space): boolean {
+  return !space.isDeleted() && !space.isArchived();
 }
