@@ -5,12 +5,23 @@ import { SpaceMembershipRole } from '../../domain/enums/space-membership-role.js
 import { InvitationAcceptedSpaceListener } from './invitation-accepted-space.listener.js';
 
 const event = (spaceId?: string) =>
-  new InvitationAcceptedEvent('manager', 'school', 'École', 'invitee', new Date(), spaceId);
+  new InvitationAcceptedEvent(
+    'manager',
+    'school',
+    'École',
+    'invitee',
+    new Date(),
+    spaceId,
+  );
 
 describe('InvitationAcceptedSpaceListener', () => {
   it('adds the invitee to the space of a space manager invitation, in the manager’s name', async () => {
-    const addMember = { handle: vi.fn(async () => ({})) } as unknown as AddMemberUseCase;
-    await new InvitationAcceptedSpaceListener(addMember).handle(event('space-1'));
+    const addMember = {
+      handle: vi.fn(async () => ({})),
+    } as unknown as AddMemberUseCase;
+    await new InvitationAcceptedSpaceListener(addMember).handle(
+      event('space-1'),
+    );
     expect(addMember.handle).toHaveBeenCalledWith({
       spaceId: 'space-1',
       userId: 'invitee',
@@ -26,7 +37,13 @@ describe('InvitationAcceptedSpaceListener', () => {
   });
 
   it('never makes the acceptance fail when the space cannot be joined', async () => {
-    const addMember = { handle: vi.fn(async () => { throw new Error('forbidden'); }) } as unknown as AddMemberUseCase;
-    await expect(new InvitationAcceptedSpaceListener(addMember).handle(event('space-1'))).resolves.toBeUndefined();
+    const addMember = {
+      handle: vi.fn(async () => {
+        throw new Error('forbidden');
+      }),
+    } as unknown as AddMemberUseCase;
+    await expect(
+      new InvitationAcceptedSpaceListener(addMember).handle(event('space-1')),
+    ).resolves.toBeUndefined();
   });
 });

@@ -16,6 +16,8 @@ export class AddInvitationSpace1792400000000 implements MigrationInterface {
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`ALTER TABLE IF EXISTS school.school_invitations DROP COLUMN IF EXISTS space_id`);
+    await queryRunner.query(
+      `ALTER TABLE IF EXISTS school.school_invitations DROP COLUMN IF EXISTS space_id`,
+    );
   }
 }
