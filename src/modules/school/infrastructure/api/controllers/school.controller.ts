@@ -60,7 +60,6 @@ export class SchoolController {
   }
 
   @Patch(':id')
-  @Roles(GlobalRole.SUPER_ADMIN)
   async update(@Param('id') id: string, @Body() dto: UpdateSchoolDto) {
     const output = await this.updateSchool.handle({
       schoolId: id,

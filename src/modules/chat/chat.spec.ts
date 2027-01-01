@@ -356,8 +356,8 @@ describe('POST /chat', () => {
     })
       .overrideGuard(AuthGuard)
       .useValue({
-        canActivate: (context: { switchToHttp: () => { getRequest: () => unknown } }) => {
-          const req = context.switchToHttp().getRequest<{ auth: unknown }>();
+        canActivate: (context: { switchToHttp: () => { getRequest: () => { auth: unknown } } }) => {
+          const req = context.switchToHttp().getRequest();
           req.auth = {
             user: { id: USER_ID, email: 'user@example.com', globalRole: GlobalRole.USER },
             subjectId: USER_ID,
