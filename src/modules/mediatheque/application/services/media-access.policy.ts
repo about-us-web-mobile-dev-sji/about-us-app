@@ -45,6 +45,15 @@ export class MediaAccessPolicy {
     await this.assertCanWrite(actor, espaceId);
   }
 
+  /** Reading a document's versions needs read access to its space. */
+  async assertCanReadMedia(actor: MediaActor, mediaId: UUID): Promise<void> {
+    const media = await this.medias.findById(mediaId);
+    if (!media) throw new MediaNotFoundException();
+    if (isSuperAdmin(actor)) return;
+    if (!(media instanceof Ressource)) throw new MediaAccessForbiddenException();
+    await this.assertCanRead(actor, media.espaceId);
+  }
+
   async assertCanDelete(actor: MediaActor, mediaId: UUID): Promise<void> {
     const media = await this.medias.findById(mediaId);
     if (!media) throw new MediaNotFoundException();

@@ -9,6 +9,7 @@ import { AddMediaNomCategorie1791500000000 } from './migrations/1791500000000-Ad
 import { AddMediaVersion1791600000000 } from './migrations/1791600000000-AddMediaVersion.js';
 import { AddMediaDeletedAt1791700000000 } from './migrations/1791700000000-AddMediaDeletedAt.js';
 import { CreateChatHistory1791800000000 } from './migrations/1791800000000-CreateChatHistory.js';
+import { CreateMediaVersions1791900000000 } from './migrations/1791900000000-CreateMediaVersions.js';
 
 /** Applied in order at start-up, before any query (and before synchronize). */
 const MIGRATIONS = [
@@ -18,6 +19,7 @@ const MIGRATIONS = [
   AddMediaVersion1791600000000,
   AddMediaDeletedAt1791700000000,
   CreateChatHistory1791800000000,
+  CreateMediaVersions1791900000000,
 ];
 
 @Module({
