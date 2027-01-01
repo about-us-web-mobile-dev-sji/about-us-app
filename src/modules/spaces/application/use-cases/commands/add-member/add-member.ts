@@ -3,6 +3,7 @@ import { SpaceMembershipRole } from '../../../../domain/enums/space-membership-r
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
+import { currentDirectManager } from '../../../services/direct-manager.js';
 import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { AddMemberInput, AddMemberOutput } from '../../../dto/space-membership.dto.js';
 import { SpaceNotFoundException, SpaceMemberAlreadyExistsException, SpaceManagerAlreadyAssignedException, SpaceMemberNotInSchoolException } from '../../../../domain/exceptions/space.exceptions.js';
@@ -36,7 +37,7 @@ export class AddMemberUseCase {
 
     // 4. Si c'est un manager, vérifier l'unicité
     if (input.role === SpaceMembershipRole.MANAGER) {
-      const currentManager = await this.memberships.findDirectManager(space.id!);
+      const currentManager = await currentDirectManager(this.memberships, this.schools, { id: space.id!, schoolId: space.schoolId }, input.actorId);
       if (currentManager) {
         throw new SpaceManagerAlreadyAssignedException(space.id!);
       }

@@ -11,7 +11,9 @@ import type { UUID } from 'node:crypto';
  * Who manages a space (cahier des charges §4.5, délégation):
  * - the platform administrator (SUPER_ADMIN), everywhere;
  * - the school administrator, every space of its school;
- * - a space MANAGER, its space and all its descendants (canManage).
+ * - a space MANAGER, its space and all its descendants (canManage), as long as
+ *   it stays an ACTIVE member of the school: a suspended or revoked member, or a
+ *   replaced administrator, loses the spaces it managed.
  */
 export class SpaceAuthorizationGatewayImpl implements SpaceAuthorizationGateway {
   constructor(
@@ -24,6 +26,7 @@ export class SpaceAuthorizationGatewayImpl implements SpaceAuthorizationGateway 
   async canManageSpace(actorId: UUID, spaceId: UUID): Promise<boolean> {
     if (await this.isSuperAdmin(actorId)) return true;
     if (await this.isAdminOfSpaceSchool(actorId, spaceId)) return true;
+    // canManage already requires the manager to still be able to read the school.
     return (await this.canManage.handle(actorId, spaceId)).canManage;
   }
 

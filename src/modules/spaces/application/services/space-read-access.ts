@@ -43,7 +43,8 @@ export class SpaceReadAccess {
   /**
    * Spaces the actor can administer, as entry points of the portal: the roots of
    * the schools it administers and the spaces where it is a direct MANAGER
-   * (their descendants are reachable from them).
+   * (their descendants are reachable from them), in schools where it is still
+   * an active member.
    */
   async managedSpaces(actor: SpaceActor): Promise<Space[]> {
     if (actor.globalRole === GlobalRole.SUPER_ADMIN) return this.spaces.findRoots();
@@ -53,9 +54,13 @@ export class SpaceReadAccess {
       ? (await this.spaces.findRoots()).filter((root) => administered.has(root.schoolId))
       : [];
     const managedIds = (await this.memberships.findManagerMembershipsForUser(actor.id)).map((m) => m.spaceId);
-    const managed = (await this.spaces.findByIds(managedIds)).filter(
+    const candidates = (await this.spaces.findByIds(managedIds)).filter(
       (space) => !space.isDeleted() && !administered.has(space.schoolId),
     );
+    // A manager who can no longer read the school (suspended, revoked, replaced
+    // administrator, address outside the allowed domains) loses its spaces.
+    const readable = candidates.length > 0 ? await this.schools.readableSchoolIds(actor.id) : new Set<string>();
+    const managed = candidates.filter((space) => readable.has(space.schoolId));
     return [...roots, ...managed];
   }
 }
