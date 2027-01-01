@@ -27,6 +27,7 @@ export class CreateSpaceUseCase {
       parent,
       name: input.name,
       description: input.description,
+      langue: input.langue,
       memberDesignation: input.memberDesignation,
     });
 

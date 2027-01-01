@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { summaryOf, type UserSummaries, type UserSummary } from '../../../../user/application/user-directory.js';
-import { IsString, IsOptional, IsUUID, IsEnum, ValidateNested, IsNumber, Min, Max } from 'class-validator';
+import { IsString, IsOptional, IsUUID, IsEnum, ValidateNested, IsNumber, Min, Max, Matches } from 'class-validator';
 import { Type } from 'class-transformer';
 import { SpaceKind } from '../../../domain/enums/space-kind.js';
 import { SpaceStatus } from '../../../domain/enums/space-status.js';
@@ -47,6 +47,12 @@ export class CreateSpaceDto {
   @IsOptional()
   @IsString()
   description?: string | null;
+
+  /** Langue principale des documents (code ISO 639-1, ex. fr, en) ; héritée du parent si absente. */
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(/^[a-z]{2}$/i)
+  langue?: string | null;
 
   @ApiPropertyOptional({ type: MemberDesignationDto })
   @IsOptional()
@@ -177,6 +183,9 @@ export class SpaceResponseDto {
   @ApiPropertyOptional()
   description?: string | null;
 
+  @ApiPropertyOptional()
+  langue?: string;
+
   @ApiPropertyOptional({ type: MemberDesignationDto })
   memberDesignation?: MemberDesignationDto | null;
 
@@ -209,6 +218,7 @@ export class SpaceResponseDto {
     dto.kind = p.kind;
     dto.name = p.name;
     dto.description = p.description ?? null;
+    dto.langue = p.langue ?? 'fr';
     dto.memberDesignation = p.memberDesignation
       ? MemberDesignationDto.fromDomain(p.memberDesignation)
       : null;

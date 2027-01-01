@@ -22,6 +22,8 @@ export interface SpaceProps {
   kind: SpaceKind;
   name: string;
   description: string | null;
+  /** Main language of the space's documents (§4.1), e.g. "fr". Inherited from the parent. */
+  langue?: string | null;
   memberDesignation: MemberDesignation | null;
   status: SpaceStatus;
   version: number;
@@ -71,6 +73,7 @@ export class Space {
     parent: Space;
     name: string;
     description?: string | null;
+    langue?: string | null;
     memberDesignation?: MemberDesignation | null;
   }): Space {
     if (input.parent.isDeleted()) throw new SpaceDeletedException(input.parent.id!);
@@ -90,6 +93,7 @@ export class Space {
       kind: SpaceKind.STANDARD,
       name: input.name.trim(),
       description: input.description?.trim() ?? null,
+      langue: input.langue?.trim().toLowerCase() || input.parent.langue || 'fr',
       memberDesignation: input.memberDesignation ?? null,
       status: SpaceStatus.ACTIVE,
       version: 1,
@@ -173,6 +177,10 @@ export class Space {
 
   get name(): string {
     return this.props.name;
+  }
+
+  get langue(): string {
+    return this.props.langue ?? 'fr';
   }
 
   get description(): string | null {

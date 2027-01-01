@@ -68,6 +68,7 @@ export class SpaceController {
       parentId: dto.parentId as UUID,
       name: dto.name,
       description: dto.description ?? null,
+      langue: dto.langue ?? null,
       memberDesignation: dto.memberDesignation?.toDomain() ?? null,
       actorId: req.auth.subjectId as UUID,
     });
