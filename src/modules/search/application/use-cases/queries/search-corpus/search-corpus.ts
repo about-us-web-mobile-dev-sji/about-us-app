@@ -16,6 +16,8 @@ export interface SearchCorpusInput {
 export interface DocumentHit {
   id: UUID;
   nom: string;
+  url: string;
+  version: string;
   categorie: string;
   typeFichier: string;
   espaceId: UUID;
@@ -64,6 +66,8 @@ export class SearchCorpus {
           return {
             id: p.id!,
             nom: p.nom,
+            url: p.url,
+            version: p.version,
             categorie: p.categorie,
             typeFichier: p.typeFichier,
             espaceId: p.espaceId,
