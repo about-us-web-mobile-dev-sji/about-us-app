@@ -137,6 +137,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Ajout d’un admin d’école e
     await http().put(`/spaces/${classe}/members/manager`).set(adminA.auth).send({ userId: marie.id }).expect(200);
     await http().post('/spaces').set(marie.auth).send({ parentId: classe, name: 'Groupe 1' }).expect(201);
 
+    // La gérante n'a accès qu'à son espace : ni l'arbre de l'école, ni les espaces au-dessus du sien.
+    await http().get(`/spaces/school/${schoolA}/tree`).set(marie.auth).expect(403);
+    // (Marie administre aussi l'école B : sa racine figure dans ses entrées, pas celle de l'école A.)
+    const entries = (await http().get('/spaces/managed').set(marie.auth).expect(200)).body.map((s: { id: string }) => s.id);
+    expect(entries).toContain(classe);
+    expect(entries).not.toContain(root.id);
+    const below = (await http().get(`/spaces/${classe}/subtree`).set(marie.auth).expect(200)).body.map((s: { name: string }) => s.name);
+    expect(below.sort()).toEqual(['Classe 1', 'Groupe 1']);
+    await http().get(`/spaces/${root.id}/subtree`).set(marie.auth).expect(403);
+    await http().get(`/spaces/${root.id}/children`).set(marie.auth).expect(403);
+    await http().get(`/spaces/${root.id}/subtree`).set(adminA.auth).expect(200);
+
     // Suspendue, la gérante ne gère plus rien ; sa place se libère pour un successeur.
     await http().patch(`/schools/${schoolA}/members/${marie.id}/suspend`).set(adminA.auth).expect(200);
     await http().post('/spaces').set(marie.auth).send({ parentId: classe, name: 'Groupe 2' }).expect(403);
