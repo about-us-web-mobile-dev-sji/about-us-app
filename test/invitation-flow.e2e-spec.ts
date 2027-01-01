@@ -70,7 +70,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('Ajout d’un admin d’école e
     expect(res.status).toBe(200);
     return { id: res.body.user.id as string, auth: bearer(res.body.accessToken) };
   };
-  const accept = (schoolId: string, auth: object, email: string) =>
+  const accept = (schoolId: string, auth: Record<string, string>, email: string) =>
     http().post(`/schools/${schoolId}/accept`).set(auth).send({ token: tokens.get(email) });
 
   it('couvre les comptes inexistants, existants, d’une autre école, et la gestion des espaces', async () => {
