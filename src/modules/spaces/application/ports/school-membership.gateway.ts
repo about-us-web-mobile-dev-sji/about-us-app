@@ -8,4 +8,7 @@ export interface SchoolMembershipGateway {
   readableSchoolIds(userId: UUID): Promise<Set<string>>;
   /** True when the user is an active member of the school. */
   isActiveMember(userId: UUID, schoolId: UUID): Promise<boolean>;
+  /** True when the user is the active administrator of the school: it manages the whole tree. */
+  isSchoolAdmin(userId: UUID, schoolId: UUID): Promise<boolean>;
+  administeredSchoolIds(userId: UUID): Promise<string[]>;
 }

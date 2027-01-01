@@ -13,4 +13,12 @@ export class SchoolMembershipGatewayImpl implements SchoolMembershipGateway {
   isActiveMember(userId: UUID, schoolId: UUID): Promise<boolean> {
     return this.schools.isActiveMember(userId, schoolId);
   }
+
+  isSchoolAdmin(userId: UUID, schoolId: UUID): Promise<boolean> {
+    return this.schools.isSchoolAdmin(userId, schoolId);
+  }
+
+  administeredSchoolIds(userId: UUID): Promise<string[]> {
+    return this.schools.administeredSchoolIds(userId);
+  }
 }

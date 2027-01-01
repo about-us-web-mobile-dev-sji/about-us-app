@@ -13,8 +13,6 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '../../../../auth/infrastructure/api/guard/auth.guard.js';
 import { RolesGuard } from '../../../../auth/infrastructure/api/guard/roles.guard.js';
-import { Roles } from '../../../../auth/infrastructure/api/decorators/roles.decorator.js';
-import { GlobalRole } from '../../../../user/domain/enum/global-role.enum.js';
 import type { AuthenticatedRequest } from '../../../../auth/infrastructure/api/guard/auth.guard.js';
 import { AddMemberDto, AssignManagerDto, SpaceMembershipResponseDto, GetEffectiveManagersResponseDto, GetEffectiveMemberDesignationResponseDto, PaginatedResponseDto, GetChildrenQueryDto } from '../dto/space.dto.js';
 import { AddMemberUseCase } from '../../../application/use-cases/commands/add-member/add-member.js';
@@ -27,6 +25,7 @@ import { CanManageUseCase } from '../../../application/use-cases/queries/can-man
 import { GetEffectiveMemberDesignationUseCase } from '../../../application/use-cases/queries/get-effective-member-designation/get-effective-member-designation.js';
 import type { UUID } from 'node:crypto';
 import { UserDirectory } from '../../../../user/application/user-directory.js';
+import { SpaceReadAccess, type SpaceActor } from '../../../application/services/space-read-access.js';
 
 @ApiTags('space-memberships')
 @Controller('spaces/:spaceId/members')
@@ -43,7 +42,12 @@ export class SpaceMembershipController {
     private readonly canManageUseCase: CanManageUseCase,
     private readonly getEffectiveDesignationUseCase: GetEffectiveMemberDesignationUseCase,
     private readonly directory: UserDirectory,
+    private readonly readAccess: SpaceReadAccess,
   ) {}
+
+  private actor(req: AuthenticatedRequest): SpaceActor {
+    return { id: req.auth.subjectId as UUID, globalRole: req.auth.user.globalRole };
+  }
 
   private async present(membership: unknown): Promise<SpaceMembershipResponseDto> {
     const users = await this.directory.summaries(SpaceMembershipResponseDto.userIdsOf(membership));
@@ -76,7 +80,6 @@ export class SpaceMembershipController {
   }
 
   @Put('manager')
-  @Roles(GlobalRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Assign a manager to the space' })
   @ApiResponse({ status: 201, type: SpaceMembershipResponseDto })
   async assignManager(@Param('spaceId') spaceId: string, @Body() dto: AssignManagerDto, @Req() req: AuthenticatedRequest) {
@@ -89,7 +92,6 @@ export class SpaceMembershipController {
   }
 
   @Delete('manager')
-  @Roles(GlobalRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Remove the manager from the space' })
   @ApiResponse({ status: 200, type: SpaceMembershipResponseDto })
   async removeManager(@Param('spaceId') spaceId: string, @Req() req: AuthenticatedRequest) {
@@ -103,7 +105,8 @@ export class SpaceMembershipController {
   @Get()
   @ApiOperation({ summary: 'Get members of the space' })
   @ApiResponse({ status: 200, type: PaginatedResponseDto<SpaceMembershipResponseDto> })
-  async getMembers(@Param('spaceId') spaceId: string, @Query() query: GetChildrenQueryDto) {
+  async getMembers(@Param('spaceId') spaceId: string, @Query() query: GetChildrenQueryDto, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanManage(this.actor(req), spaceId as UUID);
     const result = await this.getMembersUseCase.handle({
       spaceId: spaceId as UUID,
       page: query.page,
@@ -121,7 +124,8 @@ export class SpaceMembershipController {
   @Get('effective-managers')
   @ApiOperation({ summary: 'Get effective managers (direct + inherited)' })
   @ApiResponse({ status: 200, type: GetEffectiveManagersResponseDto })
-  async getEffectiveManagers(@Param('spaceId') spaceId: string) {
+  async getEffectiveManagers(@Param('spaceId') spaceId: string, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadSpace(this.actor(req), spaceId as UUID);
     const result = await this.getEffectiveManagersUseCase.handle({ spaceId: spaceId as UUID });
     const memberships = [...(result.directManager ? [result.directManager] : []), ...result.inheritedManagers];
     const users = await this.directory.summaries(memberships.flatMap(SpaceMembershipResponseDto.userIdsOf));
@@ -135,7 +139,8 @@ export class SpaceMembershipController {
   @Get('can-manage/:userId')
   @ApiOperation({ summary: 'Check if user can manage this space' })
   @ApiResponse({ status: 200 })
-  async checkCanManage(@Param('spaceId') spaceId: string, @Param('userId') userId: string) {
+  async checkCanManage(@Param('spaceId') spaceId: string, @Param('userId') userId: string, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanManage(this.actor(req), spaceId as UUID);
     const result = await this.canManageUseCase.handle(userId as UUID, spaceId as UUID);
     return { canManage: result.canManage };
   }
@@ -143,7 +148,8 @@ export class SpaceMembershipController {
   @Get('effective-designation')
   @ApiOperation({ summary: 'Get effective member designation (local or inherited)' })
   @ApiResponse({ status: 200, type: GetEffectiveMemberDesignationResponseDto })
-  async getEffectiveDesignation(@Param('spaceId') spaceId: string) {
+  async getEffectiveDesignation(@Param('spaceId') spaceId: string, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadSpace(this.actor(req), spaceId as UUID);
     const result = await this.getEffectiveDesignationUseCase.handle({ spaceId: spaceId as UUID });
     return {
       spaceId: result.spaceId,

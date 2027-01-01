@@ -149,3 +149,10 @@ export class SpaceMemberNotInSchoolException extends SpaceException {
     this.name = 'SpaceMemberNotInSchoolException';
   }
 }
+
+export class SpaceAccessForbiddenException extends SpaceException {
+  constructor() {
+    super('User cannot read this space', 'SPACE_ACCESS_FORBIDDEN');
+    this.name = 'SpaceAccessForbiddenException';
+  }
+}
