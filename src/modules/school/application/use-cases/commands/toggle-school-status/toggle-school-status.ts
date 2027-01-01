@@ -19,7 +19,10 @@ export class ToggleSchoolStatus {
       throw new SchoolNotFoundException(input.schoolId);
     }
 
-    const blocking = school.status !== SchoolStatus.BLOCKED;
+    // An explicit status (PATCH /disable) is applied as is; otherwise toggle.
+    const blocking = input.status
+      ? input.status === SchoolStatus.BLOCKED
+      : school.status !== SchoolStatus.BLOCKED;
     if (blocking) {
       school.block();
     } else {

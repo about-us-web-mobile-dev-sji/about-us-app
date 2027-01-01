@@ -335,7 +335,7 @@ describe('mediatheque -> AI service communication', () => {
     const aiCalls = (
       globalThis.fetch as ReturnType<typeof vi.fn>
     ).mock.calls.filter(
-      ([url]: [string]) => url === 'http://localhost:8000/internal/resources',
+      ([url]) => url === 'http://localhost:8000/internal/resources',
     );
     expect(aiCalls).toHaveLength(1);
     expect(JSON.parse(aiCalls[0][1].body as string)).toMatchObject({
