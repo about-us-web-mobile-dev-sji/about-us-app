@@ -20,7 +20,7 @@ import type {
   AiChatRequest,
   AiChatResponse,
 } from './application/gateways/i-ai-chat.gateway.js';
-import { ChatScopeResolver } from './application/services/chat-scope.resolver.js';
+import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
@@ -143,11 +143,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('ChatScopeResolver', () => {
+describe('ReadableSpacesResolver', () => {
   it('donne à un MEMBER actif son espace et tous ses ancêtres, sans les descendants', async () => {
     const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -158,7 +158,7 @@ describe('ChatScopeResolver', () => {
   it('ne donne pas les descendants ni les espaces frères', async () => {
     const { spaces, memberships } = fakeScopeRepository([CLASS_A]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -172,7 +172,7 @@ describe('ChatScopeResolver', () => {
   it('limite un membre de la racine à la racine', async () => {
     const { spaces, memberships } = fakeScopeRepository([ROOT]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -183,7 +183,7 @@ describe('ChatScopeResolver', () => {
   it('réunit les ancêtres de plusieurs memberships sans doublon', async () => {
     const { spaces, memberships } = fakeScopeRepository([GROUP_A1, CLASS_B]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -194,7 +194,7 @@ describe('ChatScopeResolver', () => {
   it('exclut les espaces archivés ou supprimés', async () => {
     const { spaces, memberships } = fakeScopeRepository([UNDER_ARCHIVED, DELETED_CHILD]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -208,7 +208,7 @@ describe('ChatScopeResolver', () => {
       membership(CLASS_A, SpaceMembershipStatus.REMOVED),
     ]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.USER,
     );
@@ -219,7 +219,7 @@ describe('ChatScopeResolver', () => {
   it('donne tous les espaces à un SUPER_ADMIN', async () => {
     const { spaces, memberships } = fakeScopeRepository([]);
 
-    const allowed = await new ChatScopeResolver(spaces, memberships).resolve(
+    const allowed = await new ReadableSpacesResolver(spaces, memberships).resolve(
       USER_ID,
       GlobalRole.SUPER_ADMIN,
     );
@@ -236,7 +236,7 @@ describe('SendChat', () => {
     const { spaces, memberships } = fakeScopeRepository(activeSpaceIds);
     const aiChat = new RecordingAiChat();
     const useCase = new SendChat(
-      new ChatScopeResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships),
       fakeMedias(resourceSpaces),
       aiChat,
     );
@@ -398,7 +398,7 @@ describe('POST /chat', () => {
     const { spaces, memberships } = fakeScopeRepository([GROUP_A1]);
     const aiChat = new RecordingAiChat();
     const sendChat = new SendChat(
-      new ChatScopeResolver(spaces, memberships),
+      new ReadableSpacesResolver(spaces, memberships),
       fakeMedias({}),
       aiChat,
     );

@@ -1,18 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { UUID } from 'node:crypto';
 import { GlobalRole } from '../../../user/domain/enum/global-role.enum.js';
-import type { Space } from '../../../spaces/domain/entities/space.js';
+import type { Space } from '../../domain/entities/space.js';
 import {
   SPACE_REPOSITORY,
   type SpaceRepository,
-} from '../../../spaces/domain/repositories/i-space.repository.js';
+} from '../../domain/repositories/i-space.repository.js';
 import {
   SPACE_MEMBERSHIP_REPOSITORY,
   type SpaceMembershipRepository,
-} from '../../../spaces/domain/repositories/i-space-membership.repository.js';
+} from '../../domain/repositories/i-space-membership.repository.js';
 
 @Injectable()
-export class ChatScopeResolver {
+export class ReadableSpacesResolver {
   constructor(
     @Inject(SPACE_REPOSITORY)
     private readonly spaces: SpaceRepository,
@@ -21,7 +21,7 @@ export class ChatScopeResolver {
   ) {}
 
   /**
-   * Périmètre de lecture RAG : tous les espaces actifs pour un SUPER_ADMIN ;
+   * Espaces dont l'utilisateur peut lire le contenu (chat RAG, médiathèque) : tous les espaces actifs pour un SUPER_ADMIN ;
    * sinon, pour chaque membership ACTIVE, l'espace et tous ses ancêtres jusqu'à
    * la racine de l'école (segments de space.path). Les descendants ne sont pas
    * inclus. Les espaces supprimés ou archivés sont exclus.

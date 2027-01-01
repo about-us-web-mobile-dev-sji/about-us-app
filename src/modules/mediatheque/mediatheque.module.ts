@@ -4,6 +4,18 @@ import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { DatabaseModule } from '../../shared/infrastructure/database/database.module.js';
 import { AuthModule } from '../auth/auth.module.js';
+import { SpacesModule } from '../spaces/spaces.module.js';
+import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
+import {
+  SPACE_AUTHORIZATION_GATEWAY,
+  type SpaceAuthorizationGateway,
+} from '../spaces/application/ports/space-authorization.gateway.js';
+import {
+  SPACE_ACCESS,
+  type SpaceAccessGateway,
+} from './application/gateways/i-space-access.gateway.js';
+import { MediaAccessPolicy } from './application/services/media-access.policy.js';
+import { SpacesAccessGateway } from './infrastructure/spaces/spaces-access.gateway.js';
 import {
   AI_INDEXER,
   type AiIndexerGateway,
@@ -54,12 +66,30 @@ import { S3ObjectStorage } from './infrastructure/storage/s3-object-storage.js';
     DatabaseModule,
     TypeOrmModule.forFeature([MediaOrmEntity, PendingUploadOrmEntity]),
     AuthModule,
+    SpacesModule,
   ],
   controllers: [MediathequeController, InternalResourceController],
   exports: [AI_SERVICE_CONFIG, MEDIA_REPOSITORY],
   providers: [
     { provide: APP_FILTER, useClass: MediathequeExceptionFilter },
     { provide: MEDIATHEQUE_CONFIG, useFactory: () => mediathequeConfig() },
+    {
+      provide: SPACE_ACCESS,
+      inject: [ReadableSpacesResolver, SPACE_AUTHORIZATION_GATEWAY],
+      useFactory: (
+        readable: ReadableSpacesResolver,
+        authorization: SpaceAuthorizationGateway,
+      ) => new SpacesAccessGateway(readable, authorization),
+    },
+    {
+      provide: MediaAccessPolicy,
+      inject: [SPACE_ACCESS, MEDIA_REPOSITORY, PENDING_UPLOAD_REPOSITORY],
+      useFactory: (
+        spaces: SpaceAccessGateway,
+        medias: MediaRepository,
+        pending: PendingUploadRepository,
+      ) => new MediaAccessPolicy(spaces, medias, pending),
+    },
     { provide: AI_SERVICE_CONFIG, useFactory: () => aiServiceConfig() },
     {
       provide: AI_INDEXER,
