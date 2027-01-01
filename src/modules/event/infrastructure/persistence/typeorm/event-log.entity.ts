@@ -26,4 +26,14 @@ export class EventLogEntity {
 
   @Column({ type: 'timestamptz' })
   occurredAt!: Date;
+
+  /** Audit chain (non-repudiation). Null for entries written before the chain existed. */
+  @Column({ type: 'bigint', nullable: true, unique: true })
+  sequence!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  previousHash!: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  hash!: string | null;
 }

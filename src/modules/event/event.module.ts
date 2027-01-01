@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_INTERCEPTOR } from '@nestjs/core';
+import { AuditInterceptor } from './infrastructure/http/audit.interceptor.js';
 import { EventLogService } from './application/services/event-log.service.js';
 import { EVENT_LOG_REPOSITORY } from './domain/repositories/event-log.repository.js';
 import { EventLogListener } from './infrastructure/events/event-log.listener.js';
@@ -19,6 +21,8 @@ import { SchoolMemberRoleChangedListener } from '../school/infrastructure/events
   controllers: [EventLogController],
   providers: [
     EventLogService,
+    // Records every change made through the API (non-repudiation, §4.5).
+    { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
     ListEventLogs,
     GetEventLog,
     EventLogListener,

@@ -10,6 +10,10 @@ export interface EventLogProps {
   actorId?: string;
   payload: Record<string, unknown>;
   occurredAt: Date;
+  /** Position in the audit chain, and its link to the previous entry (non-repudiation). */
+  sequence?: number;
+  previousHash?: string | null;
+  hash?: string;
 }
 
 export class EventLog {
@@ -82,5 +86,26 @@ export class EventLog {
 
   get occurredAt(): Date {
     return this.props.occurredAt;
+  }
+
+  get sequence(): number | undefined {
+    return this.props.sequence;
+  }
+
+  get previousHash(): string | null | undefined {
+    return this.props.previousHash;
+  }
+
+  get hash(): string | undefined {
+    return this.props.hash;
+  }
+
+  /** Links this entry after the previous one (see AuditChain). */
+  sealed(sequence: number, previousHash: string | null, hash: string): EventLog {
+    return new EventLog({ ...this.props, sequence, previousHash, hash });
+  }
+
+  toPrimitives(): EventLogProps {
+    return { ...this.props, payload: { ...this.props.payload } };
   }
 }

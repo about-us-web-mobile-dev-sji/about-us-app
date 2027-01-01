@@ -47,6 +47,12 @@ export class EventLogController {
     return EventLogResponseMapper.list(output, users);
   }
 
+  /** Recomputes the audit chain: any modification or deletion is detected. */
+  @Get('verify')
+  verify() {
+    return this.eventLogs.verifyChain();
+  }
+
   @Get('aggregate/:entityType/:entityId')
   async findByAggregate(
     @Param('entityType') entityType: string,
