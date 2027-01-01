@@ -23,6 +23,9 @@ export class SchoolEntity {
   @Column({ type: 'varchar', length: 500, nullable: true })
   logo!: string | null;
 
+  @Column({ type: 'jsonb', name: 'allowed_domains', default: () => "'[]'::jsonb" })
+  allowedDomains!: string[];
+
   @Column({
     type: 'enum',
     enum: SchoolStatus,

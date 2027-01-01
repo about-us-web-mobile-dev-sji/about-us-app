@@ -8,7 +8,7 @@ import { SchoolAccessService } from './school-access.service.js';
 
 const schoolsWith = (status: SchoolStatus) =>
   ({
-    findByIds: async (ids: string[]) => ids.map((id) => ({ id, status })),
+    findByIds: async (ids: string[]) => ids.map((id) => ({ id, status, acceptsEmail: () => true })),
   }) as unknown as SchoolRepository;
 
 describe('SchoolAccessService', () => {

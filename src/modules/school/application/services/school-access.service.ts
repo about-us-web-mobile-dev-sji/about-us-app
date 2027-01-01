@@ -3,6 +3,11 @@ import { SchoolStatus } from '../../domain/enums/school-status.enum.js';
 import type { SchoolMembershipRepository } from '../../domain/repositories/i-school-membership.repository.js';
 import type { SchoolRepository } from '../../domain/repositories/i-school.repository.js';
 
+/** Only the email of a user is needed here. */
+export interface UserEmailLookup {
+  authenticationProfile(id: string): Promise<{ email: string } | null | undefined>;
+}
+
 /** School statuses whose content stays readable (a BLOCKED school is read-only). */
 const READABLE_SCHOOL_STATUSES = new Set([SchoolStatus.ACTIVE, SchoolStatus.BLOCKED]);
 
@@ -14,16 +19,22 @@ export class SchoolAccessService {
   constructor(
     private readonly memberships: SchoolMembershipRepository,
     private readonly schools: SchoolRepository,
+    private readonly users?: UserEmailLookup,
   ) {}
 
-  /** Schools whose content the user may read: ACTIVE membership, school ACTIVE or BLOCKED. */
+  /**
+   * Schools whose content the user may read: ACTIVE membership, school ACTIVE
+   * or BLOCKED, and the user's email in the school's allowed domains (§4.6).
+   */
   async readableSchoolIds(userId: string): Promise<Set<string>> {
     const memberships = await this.memberships.findActiveByUser(userId);
     if (memberships.length === 0) return new Set();
     const schools = await this.schools.findByIds(memberships.map((m) => m.schoolId));
+    const email = (await this.users?.authenticationProfile(userId))?.email;
     return new Set(
       schools
         .filter((school) => READABLE_SCHOOL_STATUSES.has(school.status))
+        .filter((school) => !email || school.acceptsEmail(email))
         .map((school) => school.id as string),
     );
   }

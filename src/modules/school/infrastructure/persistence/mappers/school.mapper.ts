@@ -10,6 +10,7 @@ export class SchoolMapper {
       email: entity.email,
       website: entity.website,
       logo: entity.logo,
+      allowedDomains: entity.allowedDomains ?? [],
       status: entity.status,
       createdAt: new Date(entity.createdAt),
       updatedAt: new Date(entity.updatedAt),
@@ -29,6 +30,7 @@ export class SchoolMapper {
     entity.email = primitives.email;
     entity.website = primitives.website;
     entity.logo = primitives.logo;
+    entity.allowedDomains = primitives.allowedDomains ?? [];
     entity.status = primitives.status;
     entity.createdAt = primitives.createdAt.getTime();
     entity.updatedAt = primitives.updatedAt.getTime();
