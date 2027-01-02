@@ -6,6 +6,13 @@ export interface NotificationConfig {
   defaultLocale: string;
   emailEnabled: boolean;
   from: string;
+  /** Display name of the sender, optional. */
+  fromName?: string;
+  /** Which adapter sends e-mails: SMTP relay or Brevo HTTP API. */
+  emailProvider: 'smtp' | 'brevo';
+  /** Brevo API key (EMAIL_PROVIDER=brevo). */
+  brevoApiKey?: string;
+  brevoApiUrl: string;
   smtpHost: string;
   smtpPort: number;
   smtpSecure: boolean;
@@ -42,12 +49,23 @@ export function notificationConfig(
   const emailEnabled = bool('EMAIL_ENABLED', 'false');
   const from = env.EMAIL_FROM_ADDRESS ?? '';
   const smtpHost = env.SMTP_HOST ?? '';
-  if (
-    emailEnabled &&
-    (!smtpHost || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from))
-  ) {
-    throw new Error('SMTP_HOST and valid EMAIL_FROM_ADDRESS are required');
+  const emailProvider = env.EMAIL_PROVIDER ?? 'smtp';
+  if (emailProvider !== 'smtp' && emailProvider !== 'brevo') {
+    throw new Error('EMAIL_PROVIDER must be smtp or brevo');
   }
+  const brevoApiKey = env.BREVO_API_KEY || undefined;
+  if (emailEnabled && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)) {
+    throw new Error('A valid EMAIL_FROM_ADDRESS is required');
+  }
+  if (emailEnabled && emailProvider === 'smtp' && !smtpHost) {
+    throw new Error('SMTP_HOST is required when EMAIL_PROVIDER=smtp');
+  }
+  if (emailEnabled && emailProvider === 'brevo' && !brevoApiKey) {
+    throw new Error('BREVO_API_KEY is required when EMAIL_PROVIDER=brevo');
+  }
+  const brevoApiUrl = new URL(
+    env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email',
+  ).toString();
   if (!!env.SMTP_USER !== !!env.SMTP_PASSWORD) {
     throw new Error('SMTP_USER and SMTP_PASSWORD must be configured together');
   }
@@ -57,6 +75,10 @@ export function notificationConfig(
     defaultLocale: language,
     emailEnabled,
     from,
+    fromName: env.EMAIL_FROM_NAME || undefined,
+    emailProvider,
+    brevoApiKey,
+    brevoApiUrl,
     smtpHost,
     smtpPort: integer('SMTP_PORT', 587, 1, 65535),
     smtpSecure: bool('SMTP_SECURE', 'false'),
