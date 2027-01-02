@@ -2,8 +2,7 @@ import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { CreateSpaceInput, CreateSpaceOutput } from '../../../dto/space.dto.js';
-import { SpaceParentNotFoundException, SpaceParentRequiredException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceParentNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class CreateSpaceUseCase {
   constructor(
@@ -27,6 +26,7 @@ export class CreateSpaceUseCase {
       parent,
       name: input.name,
       description: input.description,
+      langue: input.langue,
       memberDesignation: input.memberDesignation,
     });
 

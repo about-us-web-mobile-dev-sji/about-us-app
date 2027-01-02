@@ -1,4 +1,10 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import type { VirusScannerGateway } from '../gateways/i-virus-scanner.gateway.js';
+import {
+  DuplicateMediaException,
+  InfectedMediaException,
+  VirusScanUnavailableException,
+} from '../../domain/exceptions/media-ingestion.exceptions.js';
 import type { UUID } from 'node:crypto';
 import { Media } from '../../domain/entities/media.entity.js';
 import { Ressource } from '../../domain/entities/ressource.entity.js';
@@ -18,6 +24,16 @@ export interface PersistMediaInput {
   espaceId?: UUID;
 }
 
+export interface StoredFile {
+  nom: string;
+  url: string;
+  taille: number;
+  typeFichier: string;
+  categorie: MediaCategorie;
+  storageKey: string;
+  sha256: string;
+}
+
 export interface PersistMediaOutput {
   id: UUID;
   nom: string;
@@ -35,7 +51,12 @@ const PHOTO_MIMES = new Set([
   'image/png',
   'image/gif',
   'image/webp',
+  'image/heic',
+  'image/heif',
 ]);
+
+/** Photo formats stored as they are (cahier des charges §4.1: JPEG, PNG, HEIC). */
+const PHOTO_UPLOAD_MIMES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/heic', 'image/heif']);
 
 export class MediaPersistenceService {
   constructor(
@@ -43,9 +64,14 @@ export class MediaPersistenceService {
     private readonly medias: MediaRepository,
     private readonly config: MediathequeConfig,
     private readonly notifier: ResourceIndexNotifier,
+    private readonly scanner?: VirusScannerGateway,
   ) {}
 
-  async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {
+  /**
+   * Validates a file (name, size, category vs MIME type) and uploads it.
+   * Used for a new media and for a new version of an existing one.
+   */
+  async store(input: PersistMediaInput, options: { replacing?: string } = {}): Promise<StoredFile> {
     const nom = input.nom?.trim();
     if (!nom) throw new InvalidMediaException('nom is required');
     if (!input.body?.byteLength) {
@@ -59,35 +85,51 @@ export class MediaPersistenceService {
 
     this.assertCategorieMatchesMime(input.categorie, input.mimeType);
 
+    // Ingestion (§5.2): fingerprint, duplicate check in the space, antivirus.
+    const sha256 = createHash('sha256').update(input.body).digest('hex');
+    if (input.espaceId) {
+      const duplicate = await this.medias.findBySha256InEspace(input.espaceId, sha256);
+      if (duplicate && duplicate.id !== options.replacing) {
+        throw new DuplicateMediaException({ id: duplicate.id!, nom: duplicate.nom });
+      }
+    }
+    await this.assertClean(input.body);
+
     const mimeType = input.mimeType.trim().toLowerCase();
     const ext = extensionFor(mimeType, input.fileName);
-    const body = input.body;
-
     const safeNom = nom.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'media';
     const key = input.espaceId
       ? `espaces/${input.espaceId}/${randomUUID()}-${safeNom}.${ext}`
       : `medias/${randomUUID()}-${safeNom}.${ext}`;
 
-    await this.storage.putObject({ key, mimeType, body });
+    await this.storage.putObject({ key, mimeType, body: input.body });
+    return {
+      nom,
+      url: this.storage.publicUrl(key),
+      taille: input.body.byteLength,
+      typeFichier: mimeType,
+      categorie: input.categorie,
+      storageKey: key,
+      sha256,
+    };
+  }
 
+  private async assertClean(body: Buffer): Promise<void> {
+    if (!this.scanner) return;
+    let result;
+    try {
+      result = await this.scanner.scan(body);
+    } catch {
+      throw new VirusScanUnavailableException();
+    }
+    if (!result.clean) throw new InfectedMediaException(result.signature);
+  }
+
+  async persist(input: PersistMediaInput): Promise<PersistMediaOutput> {
+    const stored = await this.store(input);
     const media = input.espaceId
-      ? Ressource.create({
-          nom,
-          url: this.storage.publicUrl(key),
-          taille: body.byteLength,
-          typeFichier: mimeType,
-          categorie: input.categorie,
-          storageKey: key,
-          espaceId: input.espaceId,
-        })
-      : Media.create({
-          nom,
-          url: this.storage.publicUrl(key),
-          taille: body.byteLength,
-          typeFichier: mimeType,
-          categorie: input.categorie,
-          storageKey: key,
-        });
+      ? Ressource.create({ ...stored, espaceId: input.espaceId })
+      : Media.create(stored);
 
     const saved = await this.medias.save(media);
     const p = saved.toPrimitives();
@@ -112,10 +154,10 @@ export class MediaPersistenceService {
     mimeType: string,
   ): void {
     if (categorie === MediaCategorie.PHOTO) {
-      // La conversion WebP est faite côté frontend avant l'envoi.
-      if (mimeType !== 'image/webp') {
+      // The browser may convert to WebP to save space; the original format is accepted too.
+      if (!PHOTO_UPLOAD_MIMES.has(mimeType)) {
         throw new InvalidMediaException(
-          'photo category requires image/webp (convert on the client before upload)',
+          'photo category accepts JPEG, PNG, HEIC, HEIF or WebP images',
         );
       }
       return;
@@ -150,6 +192,10 @@ function extensionFor(mimeType: string, fileName: string): string {
       return 'gif';
     case 'image/webp':
       return 'webp';
+    case 'image/heic':
+      return 'heic';
+    case 'image/heif':
+      return 'heif';
     case 'application/pdf':
       return 'pdf';
     default:

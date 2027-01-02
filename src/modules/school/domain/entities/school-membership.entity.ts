@@ -12,6 +12,12 @@ export interface SchoolMembershipProps {
   revokedAt: Date | null;
   revokedBy: string | null;
   role: SchoolRole;
+  /**
+   * Admitted with an address outside the school's allowed domains: an external
+   * person (parent, speaker) invited by the school administrator or the platform
+   * administrator. The domain rule does not cut their access.
+   */
+  outsideDomains?: boolean;
 }
 
 export class SchoolMembership {
@@ -22,6 +28,7 @@ export class SchoolMembership {
     userId: string;
     role?: SchoolRole;
     grantedBy: string;
+    outsideDomains?: boolean;
   }): SchoolMembership {
     const now = new Date();
 
@@ -50,7 +57,17 @@ export class SchoolMembership {
       revokedAt: null,
       revokedBy: null,
       role,
+      outsideDomains: input.outsideDomains ?? false,
     });
+  }
+
+  /** Admits the member although its address is outside the allowed domains. */
+  allowOutsideDomains(): void {
+    this.props.outsideDomains = true;
+  }
+
+  get outsideDomains(): boolean {
+    return this.props.outsideDomains ?? false;
   }
 
   static reconstitute(props: SchoolMembershipProps): SchoolMembership {

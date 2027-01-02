@@ -1,10 +1,7 @@
-import { Space } from '../../../../domain/entities/space.js';
-import { MemberDesignation } from '../../../../domain/value-objects/member-designation.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { UpdateMemberDesignationInput, UpdateMemberDesignationOutput } from '../../../dto/space-designation.dto.js';
-import { SpaceNotFoundException, SpaceDeletedException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceDeletedException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class UpdateMemberDesignationUseCase {
   constructor(

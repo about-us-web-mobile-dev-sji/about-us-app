@@ -1,15 +1,15 @@
+import { RateLimit } from '../../../../shared/infrastructure/http/rate-limit.js';
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   HttpStatus,
-  NotFoundException,
   Param,
   ParseUUIDPipe,
-  Patch,
   Post,
+  Put,
+  Query,
   Req,
   UseGuards,
   UsePipes,
@@ -22,15 +22,22 @@ import {
   type AuthenticatedRequest,
 } from '../../../auth/infrastructure/api/guard/auth.guard.js';
 import { verifyWebOrigin } from '../../../auth/infrastructure/api/auth-transport.js';
-import { SendChat } from '../../application/use-cases/commands/send-chat/send-chat.js';
-import { RenameChatConversation } from '../../application/use-cases/commands/rename-chat-conversation.js';
-import { DeleteChatConversation } from '../../application/use-cases/commands/delete-chat-conversation.js';
-import { SetChatConversationPinned } from '../../application/use-cases/commands/set-chat-conversation-pinned.js';
-import { GetChatConversation } from '../../application/use-cases/queries/get-chat-conversation.js';
-import { ListChatConversations } from '../../application/use-cases/queries/list-chat-conversations.js';
-import { ChatRequestDto } from './dto/chat-request.dto.js';
-import { RenameChatConversationDto } from './dto/rename-chat-conversation.dto.js';
-import { PinChatConversationDto } from './dto/pin-chat-conversation.dto.js';
+import { AskInConversation } from '../../application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { ReportMessage } from '../../application/use-cases/commands/report-message/report-message.js';
+import { SetMessageSaved } from '../../application/use-cases/commands/set-message-saved/set-message-saved.js';
+import { GetConversation } from '../../application/use-cases/queries/get-conversation/get-conversation.js';
+import { ListReportedAnswers } from '../../application/use-cases/queries/list-reported-answers/list-reported-answers.js';
+import { RolesGuard } from '../../../auth/infrastructure/api/guard/roles.guard.js';
+import { Roles } from '../../../auth/infrastructure/api/decorators/roles.decorator.js';
+import { GlobalRole } from '../../../user/domain/enum/global-role.enum.js';
+import { UserDirectory } from '../../../user/application/user-directory.js';
+import { ListConversations } from '../../application/use-cases/queries/list-conversations/list-conversations.js';
+import {
+  ChatRequestDto,
+  ListConversationsQueryDto,
+  ReportMessageDto,
+  SaveMessageDto,
+} from './dto/chat-request.dto.js';
 
 @Controller('chat')
 @UseGuards(AuthGuard)
@@ -43,105 +50,97 @@ import { PinChatConversationDto } from './dto/pin-chat-conversation.dto.js';
 )
 export class ChatController {
   constructor(
-    private readonly sendChat: SendChat,
+    private readonly ask: AskInConversation,
+    private readonly listConversations: ListConversations,
+    private readonly getConversation: GetConversation,
+    private readonly setSaved: SetMessageSaved,
+    private readonly report: ReportMessage,
     private readonly config: ConfigService,
-    private readonly listChatConversations: ListChatConversations,
-    private readonly getChatConversation: GetChatConversation,
-    private readonly renameChatConversation: RenameChatConversation,
-    private readonly deleteChatConversation: DeleteChatConversation,
-    private readonly setChatConversationPinned: SetChatConversationPinned,
+    private readonly reported: ListReportedAnswers,
+    private readonly directory: UserDirectory,
   ) {}
 
-  @Post()
-  @HttpCode(HttpStatus.OK)
-  chat(@Req() req: AuthenticatedRequest, @Body() body: ChatRequestDto) {
-    this.verifyWebOrigin(req);
-    return this.sendChat.handle(
-      { id: req.auth.user.id as UUID, globalRole: req.auth.user.globalRole },
-      {
-        messages: body.messages,
-        espaceId: body.espaceId,
-        resourceIds: body.resourceIds,
-        resourceName: body.resourceName,
-        conversationId: body.conversationId,
-        generateTitle: body.generateTitle,
-        replaceFromMessageId: body.replaceFromMessageId,
-      },
-    );
+  private actor(req: AuthenticatedRequest) {
+    return { id: req.auth.user.id as UUID, globalRole: req.auth.user.globalRole };
   }
 
-  @Get('conversations')
-  conversations(@Req() req: AuthenticatedRequest) {
-    return this.listChatConversations.execute(req.auth.user.id);
-  }
-
-  @Get('conversations/:id')
-  async conversation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: UUID,
-  ) {
-    const conversation = await this.getChatConversation.execute(
-      req.auth.user.id,
-      id,
-    );
-    if (!conversation) {
-      throw new NotFoundException('Cette conversation est introuvable.');
-    }
-    return conversation;
-  }
-
-  @Patch('conversations/:id')
-  async renameConversation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: UUID,
-    @Body() body: RenameChatConversationDto,
-  ) {
-    this.verifyWebOrigin(req);
-    const conversation = await this.renameChatConversation.execute(
-      req.auth.user.id,
-      id,
-      body.title,
-    );
-    if (!conversation) {
-      throw new NotFoundException('Cette conversation est introuvable.');
-    }
-    return conversation;
-  }
-
-  @Delete('conversations/:id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async removeConversation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: UUID,
-  ) {
-    this.verifyWebOrigin(req);
-    const deleted = await this.deleteChatConversation.execute(req.auth.user.id, id);
-    if (!deleted) {
-      throw new NotFoundException('Cette conversation est introuvable.');
-    }
-  }
-
-  @Patch('conversations/:id/pin')
-  async pinConversation(
-    @Req() req: AuthenticatedRequest,
-    @Param('id', new ParseUUIDPipe({ version: '4' })) id: UUID,
-    @Body() body: PinChatConversationDto,
-  ) {
-    this.verifyWebOrigin(req);
-    const conversation = await this.setChatConversationPinned.execute(
-      req.auth.user.id,
-      id,
-      body.pinned,
-    );
-    if (!conversation) {
-      throw new NotFoundException('Cette conversation est introuvable.');
-    }
-    return conversation;
-  }
-
-  private verifyWebOrigin(req: AuthenticatedRequest) {
+  private mutation(req: AuthenticatedRequest) {
     if (req.cookies?.access_token) {
       verifyWebOrigin(req, this.config.getOrThrow<string>('auth.webOrigin'));
     }
+  }
+
+  /** Asks the assistant; the exchange is recorded in a conversation (new or given). */
+  // Chaque question coûte un appel au modèle : 20 par minute et par utilisateur.
+  @RateLimit({ limit: 20, windowMs: 60_000 })
+  @Post()
+  @HttpCode(HttpStatus.OK)
+  chat(@Req() req: AuthenticatedRequest, @Body() body: ChatRequestDto) {
+    this.mutation(req);
+    return this.ask.handle(this.actor(req), {
+      conversationId: body.conversationId,
+      messages: body.messages,
+      espaceId: body.espaceId,
+      resourceIds: body.resourceIds,
+    });
+  }
+
+  /** Answers reported as incorrect, with the question and the reporter (platform follow-up). */
+  @Get('reports')
+  @UseGuards(RolesGuard)
+  @Roles(GlobalRole.SUPER_ADMIN)
+  async reports(@Query() query: ListConversationsQueryDto) {
+    const page = await this.reported.handle(query.page, query.limit);
+    const users = await this.directory.summaries(page.items.map((item) => item.userId));
+    return {
+      ...page,
+      items: page.items.map((item) => ({
+        id: item.answer.id,
+        conversationId: item.answer.conversationId,
+        conversationTitle: item.conversationTitle,
+        question: item.question,
+        answer: item.answer.content,
+        model: item.answer.model,
+        references: item.answer.references,
+        answeredAt: item.answer.createdAt,
+        reportedAt: item.answer.reportedAt,
+        reason: item.answer.reportReason,
+        user: users.get(item.userId) ?? null,
+      })),
+    };
+  }
+
+  @Get('conversations')
+  conversations(@Req() req: AuthenticatedRequest, @Query() query: ListConversationsQueryDto) {
+    return this.listConversations.handle(this.actor(req).id, query.page, query.limit);
+  }
+
+  @Get('conversations/:id')
+  conversation(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+  ) {
+    return this.getConversation.handle(this.actor(req), id);
+  }
+
+  @Put('messages/:id/saved')
+  saved(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: SaveMessageDto,
+  ) {
+    this.mutation(req);
+    return this.setSaved.handle(this.actor(req).id, id, body.saved);
+  }
+
+  @Post('messages/:id/report')
+  @HttpCode(HttpStatus.OK)
+  reportMessage(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: ReportMessageDto,
+  ) {
+    this.mutation(req);
+    return this.report.handle(this.actor(req).id, id, body.reason);
   }
 }

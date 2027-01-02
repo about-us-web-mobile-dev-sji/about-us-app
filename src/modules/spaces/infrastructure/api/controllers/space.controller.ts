@@ -32,6 +32,7 @@ import { GetSchoolTreeUseCase } from '../../../application/use-cases/queries/get
 import { EnsureSchoolRootUseCase } from '../../../application/use-cases/commands/ensure-school-root/ensure-school-root.js';
 import { EnsureSchoolRootOutput } from '../../../application/dto/school-root.dto.js';
 import type { UUID } from 'node:crypto';
+import { SpaceReadAccess, type SpaceActor } from '../../../application/services/space-read-access.js';
 
 @ApiTags('spaces')
 @Controller('spaces')
@@ -52,17 +53,22 @@ export class SpaceController {
     private readonly getPathToRootUseCase: GetPathToRootUseCase,
     private readonly getSchoolTreeUseCase: GetSchoolTreeUseCase,
     private readonly ensureSchoolRootUseCase: EnsureSchoolRootUseCase,
+    private readonly readAccess: SpaceReadAccess,
   ) {}
 
+  private actor(req: AuthenticatedRequest): SpaceActor {
+    return { id: req.auth.subjectId as UUID, globalRole: req.auth.user.globalRole };
+  }
+
   @Post()
-  @Roles(GlobalRole.SUPER_ADMIN)
-  @ApiOperation({ summary: 'Create a new space under a parent' })
+  @ApiOperation({ summary: 'Create a new space under a parent (manager of the parent)' })
   @ApiResponse({ status: 201, type: SpaceResponseDto })
   async create(@Body() dto: CreateSpaceDto, @Req() req: AuthenticatedRequest) {
     const result = await this.createSpaceUseCase.handle({
       parentId: dto.parentId as UUID,
       name: dto.name,
       description: dto.description ?? null,
+      langue: dto.langue ?? null,
       memberDesignation: dto.memberDesignation?.toDomain() ?? null,
       actorId: req.auth.subjectId as UUID,
     });
@@ -78,25 +84,37 @@ export class SpaceController {
   }
 
   @Get('school/:schoolId/tree')
-  @ApiOperation({ summary: 'Get full school space tree' })
+  @ApiOperation({ summary: 'Get full school space tree (school administrators)' })
   @ApiResponse({ status: 200, type: [SpaceResponseDto] })
-  async getSchoolTree(@Param('schoolId') schoolId: string) {
+  async getSchoolTree(@Param('schoolId') schoolId: string, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadSchoolTree(this.actor(req), schoolId as UUID);
     const result = await this.getSchoolTreeUseCase.handle(schoolId as UUID);
     return result.items.map(SpaceResponseDto.fromDomain);
+  }
+
+  /** Entry points of the portal: school roots administered and spaces managed. */
+  @Get('managed')
+  @ApiOperation({ summary: 'Spaces the current user can administer' })
+  async managed(@Req() req: AuthenticatedRequest) {
+    // `administered` : racine d'une école administrée ; sinon espace géré (même la racine).
+    const entries = await this.readAccess.managedScope(this.actor(req));
+    return entries.map(({ space, administered }) => ({ ...SpaceResponseDto.fromDomain(space), administered }));
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get space by ID' })
   @ApiResponse({ status: 200, type: SpaceResponseDto })
-  async findById(@Param('id') id: string): Promise<SpaceResponseDto> {
+  async findById(@Param('id') id: string, @Req() req: AuthenticatedRequest): Promise<SpaceResponseDto> {
+    await this.readAccess.assertCanReadSpace(this.actor(req), id as UUID);
     const space = await this.getSpaceUseCase.handle(id as UUID);
     return SpaceResponseDto.fromDomain(space);
   }
 
   @Get(':id/children')
-  @ApiOperation({ summary: 'Get direct children of a space' })
+  @ApiOperation({ summary: 'Get direct children of a space (those who administer it)' })
   @ApiResponse({ status: 200, type: PaginatedResponseDto<SpaceResponseDto> })
-  async getChildren(@Param('id') id: string, @Query() query: GetChildrenQueryDto) {
+  async getChildren(@Param('id') id: string, @Query() query: GetChildrenQueryDto, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadBelow(this.actor(req), id as UUID);
     const result = await this.getChildrenUseCase.handle({
       parentId: id as UUID,
       page: query.page,
@@ -111,9 +129,10 @@ export class SpaceController {
   }
 
   @Get(':id/subtree')
-  @ApiOperation({ summary: 'Get subtree of a space' })
+  @ApiOperation({ summary: 'Get subtree of a space (those who administer it)' })
   @ApiResponse({ status: 200, type: [SpaceResponseDto] })
-  async getSubtree(@Param('id') id: string, @Query() query: GetSubtreeQueryDto) {
+  async getSubtree(@Param('id') id: string, @Query() query: GetSubtreeQueryDto, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadBelow(this.actor(req), id as UUID);
     const result = await this.getSubtreeUseCase.handle({
       rootId: id as UUID,
       maxDepth: query.maxDepth,
@@ -124,13 +143,13 @@ export class SpaceController {
   @Get(':id/path')
   @ApiOperation({ summary: 'Get path from space to root' })
   @ApiResponse({ status: 200, type: [SpaceResponseDto] })
-  async getPathToRoot(@Param('id') id: string) {
+  async getPathToRoot(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    await this.readAccess.assertCanReadSpace(this.actor(req), id as UUID);
     const result = await this.getPathToRootUseCase.handle(id as UUID);
     return result.items.map(SpaceResponseDto.fromDomain);
   }
 
   @Post(':id/insert-parent')
-  @Roles(GlobalRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Insert a new parent between space and its parent' })
   @ApiResponse({ status: 201, type: SpaceResponseDto })
   async insertParent(@Param('id') id: string, @Body() dto: InsertParentDto, @Req() req: AuthenticatedRequest) {
@@ -145,7 +164,6 @@ export class SpaceController {
   }
 
   @Post(':id/move')
-  @Roles(GlobalRole.SUPER_ADMIN)
   @ApiOperation({ summary: 'Move space under a new parent' })
   @ApiResponse({ status: 200 })
   async move(@Param('id') id: string, @Body() dto: MoveSpaceDto, @Req() req: AuthenticatedRequest) {

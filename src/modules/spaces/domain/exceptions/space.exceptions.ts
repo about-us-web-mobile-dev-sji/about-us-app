@@ -43,6 +43,14 @@ export class SpaceRootDeleteForbiddenException extends SpaceException {
   }
 }
 
+/** The school root is managed through the school administrator role, never by a space manager. */
+export class SpaceRootManagerForbiddenException extends SpaceException {
+  constructor() {
+    super('The school root has no manager: it is run by the school administrator', 'SPACE_ROOT_MANAGER_FORBIDDEN');
+    this.name = 'SpaceRootManagerForbiddenException';
+  }
+}
+
 export class SpaceCrossSchoolMoveForbiddenException extends SpaceException {
   constructor() {
     super('Cannot move space across different schools', 'SPACE_CROSS_SCHOOL_MOVE_FORBIDDEN');
@@ -106,6 +114,12 @@ export class SpaceManagerAlreadyAssignedException extends SpaceException {
   }
 }
 
+export class SpaceMemberIsManagerException extends SpaceException {
+  constructor(userId: string, spaceId: string) {
+    super(`User ${userId} is the manager of space ${spaceId}; remove the manager instead`, 'SPACE_MEMBER_IS_MANAGER');
+  }
+}
+
 export class SpaceManagerNotFoundException extends SpaceException {
   constructor(spaceId: string) {
     super(`No active manager found for space ${spaceId}`, 'SPACE_MANAGER_NOT_FOUND');
@@ -138,5 +152,21 @@ export class SpaceDeletedException extends SpaceException {
   constructor(spaceId: string) {
     super(`Space ${spaceId} has been deleted`, 'SPACE_DELETED');
     this.name = 'SpaceDeletedException';
+  }
+}
+export class SpaceMemberNotInSchoolException extends SpaceException {
+  constructor(userId: string, schoolId: string) {
+    super(
+      `User ${userId} is not an active member of school ${schoolId}`,
+      'SPACE_MEMBER_NOT_IN_SCHOOL',
+    );
+    this.name = 'SpaceMemberNotInSchoolException';
+  }
+}
+
+export class SpaceAccessForbiddenException extends SpaceException {
+  constructor() {
+    super('User cannot read this space', 'SPACE_ACCESS_FORBIDDEN');
+    this.name = 'SpaceAccessForbiddenException';
   }
 }

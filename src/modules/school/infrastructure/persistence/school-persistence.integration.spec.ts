@@ -52,7 +52,7 @@ describe.skipIf(!url)('school persistence (PostgreSQL)', () => {
       ],
     });
     await source.initialize();
-    for (const schema of ['auth', '"user"', 'school']) {
+    for (const schema of ['authentication', '"user"', 'school']) {
       await source.query(`CREATE SCHEMA IF NOT EXISTS ${schema}`);
     }
     await source.synchronize();

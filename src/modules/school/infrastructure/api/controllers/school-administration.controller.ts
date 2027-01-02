@@ -25,13 +25,21 @@ export class SchoolAdministrationController {
     private readonly directory: UserDirectory,
   ) {}
 
+  /** Même route que SchoolController.update : le super-administrateur ou l'administrateur de l'école. */
   @Patch(':schoolId')
-  @Roles(GlobalRole.SUPER_ADMIN)
   async update(
     @Param('schoolId') schoolId: string,
     @Body() dto: UpdateSchoolDto,
+    @Request() req: AuthenticatedRequest,
   ) {
-    const output = await this.updateSchool.handle({ schoolId, ...dto });
+    const output = await this.updateSchool.handle({
+      ...dto,
+      schoolId,
+      actor: {
+        userId: req.auth.subjectId,
+        platformAdmin: req.auth.user.globalRole === GlobalRole.SUPER_ADMIN,
+      },
+    });
     return SchoolResponse.fromOutput(output.school, await this.directory.summaries([output.school.createdBy]));
   }
 

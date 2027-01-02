@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -16,6 +16,7 @@ import { SCHOOL_REPOSITORY, type SchoolRepository } from './domain/repositories/
 import { SCHOOL_MEMBERSHIP_REPOSITORY, type SchoolMembershipRepository } from './domain/repositories/i-school-membership.repository.js';
 import { SCHOOL_INVITATION_REPOSITORY, type SchoolInvitationRepository } from './domain/repositories/i-school-invitation.repository.js';
 import { SchoolAuthorizationService } from './application/services/school-authorization.service.js';
+import { SchoolAccessService } from './application/services/school-access.service.js';
 import { CreateSchoolUseCase } from './application/use-cases/commands/create-school/create-school.js';
 import { UpdateSchoolUseCase } from './application/use-cases/commands/update-school/update-school.js';
 import { ToggleSchoolStatus } from './application/use-cases/commands/toggle-school-status/toggle-school-status.js';
@@ -36,6 +37,7 @@ import { SchoolInvitationController } from './infrastructure/api/controllers/sch
 import { SchoolMemberController } from './infrastructure/api/controllers/school-member.controller.js';
 import { SpacesModule } from '../spaces/spaces.module.js';
 import { InvitationSignUpPolicy } from './infrastructure/auth/invitation-sign-up-policy.js';
+import { JoinSchoolsByDomainUseCase } from './application/use-cases/commands/join-schools-by-domain/join-schools-by-domain.js';
 import {
   SPACE_REPOSITORY,
   type SpaceRepository,
@@ -51,7 +53,8 @@ import {
     ]),
     UserModule,
     AuthModule,
-    SpacesModule,
+    // Cycle École ↔ Espaces : les deux modules se référencent (ESM), d'où forwardRef.
+    forwardRef(() => SpacesModule),
   ],
   controllers: [
     SchoolController,
@@ -61,6 +64,15 @@ import {
   ],
   providers: [
     InvitationSignUpPolicy,
+    {
+      provide: JoinSchoolsByDomainUseCase,
+      useFactory: (
+        schools: SchoolRepository,
+        memberships: SchoolMembershipRepository,
+        eventEmitter: EventEmitter2,
+      ) => new JoinSchoolsByDomainUseCase(schools, memberships, eventEmitter),
+      inject: [SCHOOL_REPOSITORY, SCHOOL_MEMBERSHIP_REPOSITORY, EventEmitter2],
+    },
     {
       provide: SCHOOL_REPOSITORY,
       useFactory: (repo: Repository<SchoolEntity>) => new TypeormSchoolRepository(repo),
@@ -75,6 +87,15 @@ import {
       provide: SCHOOL_INVITATION_REPOSITORY,
       useFactory: (repo: Repository<SchoolInvitationEntity>) => new TypeormSchoolInvitationRepository(repo),
       inject: [getRepositoryToken(SchoolInvitationEntity)],
+    },
+    {
+      provide: SchoolAccessService,
+      useFactory: (
+        memberships: SchoolMembershipRepository,
+        schools: SchoolRepository,
+        users: UserAccountService,
+      ) => new SchoolAccessService(memberships, schools, users),
+      inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SCHOOL_REPOSITORY, UserAccountService],
     },
     {
       provide: SchoolAuthorizationService,
@@ -94,8 +115,12 @@ import {
     },
     {
       provide: UpdateSchoolUseCase,
-      useFactory: (schools: SchoolRepository) => new UpdateSchoolUseCase(schools),
-      inject: [SCHOOL_REPOSITORY],
+      useFactory: (
+        schools: SchoolRepository,
+        authorization: SchoolAuthorizationService,
+        users: UserAccountService,
+      ) => new UpdateSchoolUseCase(schools, authorization, users),
+      inject: [SCHOOL_REPOSITORY, SchoolAuthorizationService, UserAccountService],
     },
     {
       provide: ToggleSchoolStatus,
@@ -227,14 +252,12 @@ import {
       inject: [SCHOOL_MEMBERSHIP_REPOSITORY, SchoolAuthorizationService],
     },
 
-    {
-      provide: UpdateSchoolUseCase,
-      useFactory: (schools: SchoolRepository) =>
-        new UpdateSchoolUseCase(schools),
-      inject: [SCHOOL_REPOSITORY],
-    },
   ],
   exports: [
+    SchoolAccessService,
+    // Le gérant d'un espace invite pour son espace depuis le module des espaces.
+    InviteSchoolMemberUseCase,
+    ListSchoolInvitationsUseCase,
     CreateSchoolUseCase,
     ReplaceSchoolAdministratorUseCase,
     ListSchoolsUseCase,

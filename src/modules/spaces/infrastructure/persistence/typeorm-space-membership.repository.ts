@@ -1,4 +1,4 @@
-import { Repository, In } from 'typeorm';
+import { Repository } from 'typeorm';
 import { SpaceMembershipEntity } from './typeorm/space-membership.entity.js';
 import { SpaceMembership } from '../../domain/entities/space-membership.js';
 import type {

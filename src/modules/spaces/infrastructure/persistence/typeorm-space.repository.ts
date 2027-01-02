@@ -1,7 +1,8 @@
-import { Repository, QueryRunner, In, LessThan } from 'typeorm';
+import { Repository, In, IsNull } from 'typeorm';
 import { SpaceEntity } from './typeorm/space.entity.js';
 import { Space } from '../../domain/entities/space.js';
 import { SpaceKind } from '../../domain/enums/space-kind.js';
+import { SpaceStatus } from '../../domain/enums/space-status.js';
 import type { SpaceRepository, SpaceFilters } from '../../domain/repositories/i-space.repository.js';
 import type { PaginationParams, PaginatedResult } from '../../../../shared/domain/pagination.js';
 import { SpaceMapper } from './mappers/space.mapper.js';
@@ -13,6 +14,25 @@ export class TypeormSpaceRepository implements SpaceRepository {
 
   async findAll(): Promise<Space[]> {
     const entities = await this.repo.find();
+    return entities.map(SpaceMapper.toDomain);
+  }
+
+  async findByIds(ids: UUID[]): Promise<Space[]> {
+    if (ids.length === 0) return [];
+    const entities = await this.repo.findBy({ id: In([...new Set(ids)]) });
+    return entities.map(SpaceMapper.toDomain);
+  }
+
+  async findReadableIds(): Promise<UUID[]> {
+    const rows = await this.repo.find({
+      select: { id: true },
+      where: { deletedAt: IsNull(), status: SpaceStatus.ACTIVE },
+    });
+    return rows.map((row) => row.id as UUID);
+  }
+
+  async findRoots(): Promise<Space[]> {
+    const entities = await this.repo.findBy({ kind: SpaceKind.SCHOOL_ROOT, deletedAt: IsNull() });
     return entities.map(SpaceMapper.toDomain);
   }
 

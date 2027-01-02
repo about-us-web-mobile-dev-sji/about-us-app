@@ -38,6 +38,8 @@ import {
   type AuthIdentityRepository,
 } from '../../../domain/repositories/auth-identity.repositories.js';
 import { AuthProvider } from '../../../domain/enums/auth-provider.enums.js';
+import { GlobalExceptionFilter } from '../../../../../shared/infrastructure/http/global-exception.filter.js';
+import { SignUpPolicyRegistry } from '../../services/sign-up-policy.registry.js';
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)(
   'Google authentication HTTP flow',
@@ -101,7 +103,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       strategy.userProfile = profile;
       app = module.createNestApplication();
       app.use(cookieParser());
+      // Même format d'erreur qu'en production (APP_FILTER de AppModule).
+      app.useGlobalFilters(new GlobalExceptionFilter());
       await app.init();
+      // En production, le module École n'ouvre l'inscription qu'aux invités ; ici tout le monde peut.
+      app.get(SignUpPolicyRegistry).register(async () => true);
       await app
         .get<UserRepository>(USER_REPOSITORY)
         .save(User.create({ email: 'alice@example.com' }));
@@ -113,6 +119,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       vi.unstubAllEnvs();
       vi.restoreAllMocks();
     });
+
+    /**
+     * Le callback Google est une navigation : un refus redirige vers le portail avec
+     * ?error=CODE, sans cookie de session, au lieu d'une réponse JSON 401/409.
+     */
+    function expectRefusedCallback(response: request.Response, code?: string) {
+      expect(response.status).toBe(302);
+      const target = new URL(response.headers.location);
+      expect(target.pathname).toBe('/auth/callback');
+      const error = target.searchParams.get('error');
+      expect(error).toBeTruthy();
+      if (code) expect(error).toBe(code);
+      const cookies = (response.headers['set-cookie'] as unknown as string[] | undefined) ?? [];
+      expect(cookies.some((cookie) => /^(access|refresh)_token=[^;]/.test(cookie))).toBe(false);
+      return error;
+    }
 
     async function login() {
       const browser = request.agent(app.getHttpServer());
@@ -295,18 +317,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           password: 'Test-admin-password-2026!',
         })
         .expect(200);
+      // La migration date d'avant le déplacement des tables dans le schéma "authentication" :
+      // on rejoue l'ancien agencement le temps de l'appliquer.
+      await database.source.query('ALTER SCHEMA authentication RENAME TO auth');
       await database.source.query(
         'ALTER TABLE auth.auth_sessions DROP COLUMN "refreshTokenHash", DROP COLUMN "clientType"',
       );
       const migration = readFileSync(
         new URL(
-          '../../../../../docs/migrations/20260909-auth-transports.sql',
+          '../../../../../../docs/migrations/20260909-auth-transports.sql',
           import.meta.url,
         ),
         'utf8',
       );
       await database.source.query(migration);
       await database.source.query(migration);
+      await database.source.query('ALTER SCHEMA auth RENAME TO authentication');
       const session = await database.source
         .getRepository(AuthSessionEntity)
         .findOneByOrFail({ id: response.body.sessionId });
@@ -356,27 +382,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     });
 
     it('rejects missing, forged, cross-browser and reused OAuth state before contacting Google', async () => {
-      await request(app.getHttpServer())
-        .get('/auth/web/google/callback?code=x')
-        .expect(401);
-      await request(app.getHttpServer())
-        .get('/auth/web/google/callback?code=x&state=forged')
-        .expect(401);
+      expectRefusedCallback(
+        await request(app.getHttpServer()).get('/auth/web/google/callback?code=x'),
+      );
+      expectRefusedCallback(
+        await request(app.getHttpServer()).get('/auth/web/google/callback?code=x&state=forged'),
+      );
       expect(exchange).not.toHaveBeenCalled();
       const { browser, state } = await login();
       exchange.mockClear();
-      await browser
-        .get('/auth/web/google/callback')
-        .query({ code: 'x', state })
-        .expect(401);
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback')
+        .query({ code: 'x', state }),
+      );
       const start = await browser.get('/auth/web/login/google').expect(302);
-      await request(app.getHttpServer())
-        .get('/auth/web/google/callback')
+      expectRefusedCallback(
+        await request(app.getHttpServer()).get('/auth/web/google/callback')
         .query({
           code: 'x',
           state: new URL(start.headers.location).searchParams.get('state'),
-        })
-        .expect(401);
+        }),
+      );
       expect(exchange).not.toHaveBeenCalled();
     });
 
@@ -427,13 +453,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       const browser = request.agent(app.getHttpServer());
       const start = await browser.get('/auth/web/login/google').expect(302);
-      await browser
-        .get('/auth/web/google/callback')
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback')
         .query({
           code: 'x',
           state: new URL(start.headers.location).searchParams.get('state'),
-        })
-        .expect(409);
+        }), 'USER_EMAIL_ALREADY_USED',
+      );
     });
 
     it('rejects suspended users both at login and when using existing tokens', async () => {
@@ -453,13 +479,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         .expect(401);
       const browser = request.agent(app.getHttpServer());
       const start = await browser.get('/auth/web/login/google').expect(302);
-      await browser
-        .get('/auth/web/google/callback')
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback')
         .query({
           code: 'x',
           state: new URL(start.headers.location).searchParams.get('state'),
-        })
-        .expect(401);
+        }),
+      );
       const identities = app.get<AuthIdentityRepository>(
         AUTH_IDENTITY_REPOSITORY,
       );
@@ -479,16 +505,16 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       );
       const browser = request.agent(app.getHttpServer());
       const start = await browser.get('/auth/web/login/google').expect(302);
-      await browser
-        .get('/auth/web/google/callback')
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback')
         .query({
           code: 'x',
           state: new URL(start.headers.location).searchParams.get('state'),
-        })
-        .expect(401);
-      await browser
-        .get('/auth/web/google/callback?error=access_denied')
-        .expect(401);
+        }),
+      );
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback?error=access_denied'),
+      );
     });
     it.each([
       [new InvalidSessionException(), 'Session unavailable'],
@@ -504,11 +530,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
           .get('/auth/me')
           .auth('test-token', { type: 'bearer' })
           .expect(401);
-        expect(response.body).toEqual({
-          statusCode: 401,
-          message,
-          error: 'Unauthorized',
-        });
+        expect(response.body).toEqual({ code: error.code, message, details: null });
       },
     );
 
@@ -522,8 +544,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         .auth('test-token', { type: 'bearer' })
         .expect(500);
       expect(response.body).toEqual({
-        statusCode: 500,
-        message: 'Internal server error',
+        code: 'INTERNAL_SERVER_ERROR',
+        message: 'Une erreur interne est survenue',
+        details: null,
       });
     });
     it('bootstraps a hashed EMAIL identity from the User event and authenticates the super admin', async () => {
@@ -615,13 +638,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         );
       const browser = request.agent(app.getHttpServer());
       const start = await browser.get('/auth/web/login/google').expect(302);
-      await browser
-        .get('/auth/web/google/callback')
+      expectRefusedCallback(
+        await browser.get('/auth/web/google/callback')
         .query({
           code: 'x',
           state: new URL(start.headers.location).searchParams.get('state'),
-        })
-        .expect(401);
+        }),
+      );
       const session = await app
         .get<SessionRepository>(SESSION_REPOSITORY)
         .create(

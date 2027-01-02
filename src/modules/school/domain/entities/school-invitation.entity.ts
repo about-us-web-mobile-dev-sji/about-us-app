@@ -17,6 +17,8 @@ export interface SchoolInvitationProps {
   createdAt: Date;
   acceptedAt: Date | null;
   acceptedBy: string | null;
+  /** Space the invitee also joins on acceptance, when a space manager invited them. */
+  spaceId?: string | null;
 }
 
 export class SchoolInvitation {
@@ -37,6 +39,7 @@ export class SchoolInvitation {
       role?: SchoolRole;
       invitedBy: string;
       ttlMs?: number;
+      spaceId?: string | null;
     },
     now: Date = new Date(),
   ): { invitation: SchoolInvitation; token: string } {
@@ -68,6 +71,7 @@ export class SchoolInvitation {
       createdAt: now,
       acceptedAt: null,
       acceptedBy: null,
+      spaceId: input.spaceId?.trim() || null,
     });
 
     return { invitation, token };
@@ -95,6 +99,10 @@ export class SchoolInvitation {
 
   get status(): InvitationStatus {
     return this.props.status;
+  }
+
+  get spaceId(): string | null {
+    return this.props.spaceId ?? null;
   }
 
   get invitedBy(): string {

@@ -153,9 +153,44 @@ describe('HttpAiIndexer', () => {
   });
 });
 
+describe('HttpAiIndexer.removeResource', () => {
+  const enabled = () =>
+    new HttpAiIndexer(
+      aiServiceConfig({
+        AI_SERVICE_URL: 'http://localhost:8000',
+        AI_SERVICE_INTERNAL_TOKEN: 'test-internal-token-0123456789',
+      }),
+    );
+
+  it('sends DELETE /internal/resources/:id with the internal Bearer token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 204, text: async () => '' });
+    vi.stubGlobal('fetch', fetchMock);
+    const resourceId = randomUUID();
+
+    await enabled().removeResource(resourceId);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`http://localhost:8000/internal/resources/${resourceId}`);
+    expect(init.method).toBe('DELETE');
+    expect(init.headers).toMatchObject({ Authorization: 'Bearer test-internal-token-0123456789' });
+  });
+
+  it('throws when the AI service refuses, and does nothing when disabled', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: false, status: 500, text: async () => 'boom' });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    await expect(enabled().removeResource(randomUUID())).rejects.toThrow(/could not remove/);
+
+    fetchMock.mockClear();
+    await new HttpAiIndexer(aiServiceConfig({})).removeResource(randomUUID());
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('ResourceIndexNotifier', () => {
   it('skips medias without an espaceId', async () => {
-    const gateway = { notifyResource: vi.fn() };
+    const gateway = { notifyResource: vi.fn(), removeResource: vi.fn(), statuses: vi.fn(async () => new Map()) };
     await new ResourceIndexNotifier(gateway).notifyNewDocument(
       Media.reconstitute({
         id: randomUUID(),
@@ -173,7 +208,7 @@ describe('ResourceIndexNotifier', () => {
   });
 
   it('converts a string version to a positive integer', async () => {
-    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined) };
+    const gateway = { notifyResource: vi.fn().mockResolvedValue(undefined), removeResource: vi.fn(), statuses: vi.fn(async () => new Map()) };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({
       id: randomUUID(),
@@ -199,6 +234,8 @@ describe('ResourceIndexNotifier', () => {
       .mockImplementation(() => {});
     const gateway = {
       notifyResource: vi.fn().mockRejectedValue(new Error('HTTP 503')),
+      removeResource: vi.fn(),
+      statuses: vi.fn(async () => new Map()),
     };
     const espaceId = randomUUID();
     const resource = Ressource.reconstitute({
@@ -231,6 +268,7 @@ describe('mediatheque -> AI service communication', () => {
       deleteObject: vi.fn(),
     } as unknown as ObjectStorageGateway;
     const medias = {
+      findBySha256InEspace: vi.fn(async () => null),
       save: vi.fn().mockImplementation(async (m: MediaAggregate) => m),
       findByStorageKey: vi.fn().mockResolvedValue(null),
     } as unknown as MediaRepository;
@@ -310,6 +348,7 @@ describe('mediatheque -> AI service communication', () => {
       publicUrl: (key: string) => `${PUBLIC_BASE_URL}/${key}`,
     } as unknown as ObjectStorageGateway;
     const medias = {
+      findBySha256InEspace: vi.fn(async () => null),
       save: vi.fn().mockImplementation(async (m: MediaAggregate) => m),
     } as unknown as MediaRepository;
     const persistence = new MediaPersistenceService(
@@ -325,7 +364,9 @@ describe('mediatheque -> AI service communication', () => {
         ),
       ),
     );
-    const result = await new ImportFromUrl(persistence).handle({
+    const result = await new ImportFromUrl(persistence, {
+      assertAllowed: async () => undefined,
+    }).handle({
       nom: 'Règlement',
       categorie: MediaCategorie.PDF,
       sourceUrl: 'https://source.example.com/doc.pdf',
@@ -335,7 +376,7 @@ describe('mediatheque -> AI service communication', () => {
     const aiCalls = (
       globalThis.fetch as ReturnType<typeof vi.fn>
     ).mock.calls.filter(
-      ([url]: [string]) => url === 'http://localhost:8000/internal/resources',
+      ([url]) => url === 'http://localhost:8000/internal/resources',
     );
     expect(aiCalls).toHaveLength(1);
     expect(JSON.parse(aiCalls[0][1].body as string)).toMatchObject({

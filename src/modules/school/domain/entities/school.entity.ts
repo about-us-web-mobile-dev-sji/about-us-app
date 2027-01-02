@@ -13,6 +13,11 @@ export interface SchoolProps {
   updatedAt: Date;
   createdBy: string;
   logo: string | null;
+  /**
+   * Google Workspace domains whose accounts may join the school (§4.6),
+   * e.g. ["ecole.cm"]. Empty: any verified Google account may be invited.
+   */
+  allowedDomains?: string[];
 }
 
 export type NewSchool = Omit<SchoolProps, 'id'>;
@@ -23,7 +28,11 @@ export interface SchoolDetailsChanges {
   email?: string | null;
   website?: string | null;
   logo?: string | null;
+  allowedDomains?: string[];
 }
+
+const DOMAIN_PATTERN = /^(?=.{3,253}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
+const MAX_DOMAINS = 20;
 
 export class School {
   private constructor(private props: SchoolProps) {}
@@ -61,13 +70,14 @@ export class School {
       createdAt: new Date(now),
       updatedAt: new Date(now),
       createdBy: input.createdBy.trim(),
+      allowedDomains: [],
     };
 
     return new School(props);
   }
 
   static reconstitute(props: SchoolProps): School {
-    return new School(structuredClone(props));
+    return new School(structuredClone({ ...props, allowedDomains: props.allowedDomains ?? [] }));
   }
 
   get id(): UUID | undefined {
@@ -126,7 +136,40 @@ export class School {
     if (changes.email !== undefined) this.props.email = email;
     if (changes.website !== undefined) this.props.website = website;
     if (changes.logo !== undefined) this.props.logo = logo;
+    if (changes.allowedDomains !== undefined) {
+      this.props.allowedDomains = School.normalizeDomains(changes.allowedDomains);
+    }
     this.props.updatedAt = new Date();
+  }
+
+  get allowedDomains(): string[] {
+    return [...(this.props.allowedDomains ?? [])];
+  }
+
+  /** True when the school restricts nothing, or the email belongs to an allowed domain. */
+  /**
+   * True when the school declares allowed domains and the address belongs to one:
+   * such a person may sign up alone and joins the school as a member.
+   */
+  admitsByDomain(email: string): boolean {
+    return (this.props.allowedDomains ?? []).length > 0 && this.acceptsEmail(email);
+  }
+
+  acceptsEmail(email: string): boolean {
+    const domains = this.props.allowedDomains ?? [];
+    if (domains.length === 0) return true;
+    const domain = email.trim().toLowerCase().split('@').pop() ?? '';
+    return domains.includes(domain);
+  }
+
+  private static normalizeDomains(domains: string[]): string[] {
+    const normalized = [...new Set(domains.map((d) => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean))];
+    if (normalized.length > MAX_DOMAINS) {
+      throw new InvalidSchoolException(`At most ${MAX_DOMAINS} allowed domains`);
+    }
+    const invalid = normalized.find((d) => !DOMAIN_PATTERN.test(d));
+    if (invalid) throw new InvalidSchoolException(`Invalid domain: ${invalid}`);
+    return normalized;
   }
 
   updateStatus(newStatus: SchoolStatus): void {

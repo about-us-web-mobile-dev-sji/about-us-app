@@ -3,16 +3,8 @@ import { Space } from '../space.js';
 import { SpaceKind } from '../../enums/space-kind.js';
 import { SpaceStatus } from '../../enums/space-status.js';
 import { MemberDesignation } from '../../value-objects/member-designation.js';
-import { SpacePath } from '../../value-objects/space-path.js';
-import {
-  SpaceRootMoveForbiddenException,
-  SpaceRootDeleteForbiddenException,
-  SpaceAlreadyArchivedException,
-  SpaceNotArchivedException,
-  SpaceDeletedException,
-  SpaceCrossSchoolMoveForbiddenException,
-  SpaceInsertParentOnRootForbiddenException,
-} from '../../exceptions/space.exceptions.js';
+
+import { SpaceRootMoveForbiddenException, SpaceRootDeleteForbiddenException, SpaceAlreadyArchivedException, SpaceNotArchivedException, SpaceCrossSchoolMoveForbiddenException } from '../../exceptions/space.exceptions.js';
 
 const schoolId = crypto.randomUUID();
 const studentDesignation = MemberDesignation.create('student', 'Étudiant', 'Étudiants');
@@ -115,7 +107,7 @@ describe('Space Entity', () => {
   describe('INSERTION', () => {
     it('inserts parent between root and child', () => {
       const child = Space.createStandard({ parent: rootSpace, name: 'B' });
-      const grandChild = Space.createStandard({ parent: child, name: 'C' });
+      const _grandChild = Space.createStandard({ parent: child, name: 'C' });
 
       const inserted = Space.createInsertedParent({
         oldParent: rootSpace,
@@ -129,7 +121,7 @@ describe('Space Entity', () => {
     });
 
     it('cannot insert above root (root cannot be moved)', () => {
-      const child = Space.createStandard({ parent: rootSpace, name: 'B' });
+      Space.createStandard({ parent: rootSpace, name: 'B' });
       expect(() =>
         Space.createInsertedParent({ oldParent: rootSpace, child: rootSpace, name: 'X' }),
       ).toThrow(SpaceRootMoveForbiddenException);
@@ -156,7 +148,7 @@ describe('Space Entity', () => {
       const a = Space.createStandard({ parent: rootSpace, name: 'A' });
       const b = Space.createStandard({ parent: rootSpace, name: 'B' });
       const c = Space.createStandard({ parent: a, name: 'C' });
-      const d = Space.createStandard({ parent: c, name: 'D' });
+      const _d = Space.createStandard({ parent: c, name: 'D' });
 
       const { oldPath, newPath, depthDelta } = c.moveTo(b);
 

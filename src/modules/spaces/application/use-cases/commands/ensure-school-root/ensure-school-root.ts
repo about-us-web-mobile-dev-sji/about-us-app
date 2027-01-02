@@ -1,8 +1,6 @@
 import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { EnsureSchoolRootInput, EnsureSchoolRootOutput } from '../../../dto/school-root.dto.js';
-import { SchoolRootAlreadyExistsException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
 
 export class EnsureSchoolRootUseCase {
   constructor(private readonly spaces: SpaceRepository) {}

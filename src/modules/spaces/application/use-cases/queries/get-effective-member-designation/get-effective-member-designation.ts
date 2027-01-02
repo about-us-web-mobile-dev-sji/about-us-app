@@ -1,8 +1,6 @@
-import { Space } from '../../../../domain/entities/space.js';
-import { MemberDesignation } from '../../../../domain/value-objects/member-designation.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { GetEffectiveMemberDesignationInput, GetEffectiveMemberDesignationOutput } from '../../../dto/space-designation.dto.js';
-import { SpaceNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
+
 import type { UUID } from 'node:crypto';
 
 export class GetEffectiveMemberDesignationUseCase {

@@ -10,9 +10,18 @@ export interface MediaRepository {
   save(media: MediaAggregate): Promise<MediaAggregate>;
   findById(id: UUID): Promise<MediaAggregate | null>;
   findByStorageKey(storageKey: string): Promise<MediaAggregate | null>;
+  /** A live resource of the space with this content hash, if any. */
+  findBySha256InEspace(espaceId: UUID, sha256: string): Promise<MediaAggregate | null>;
   findByEspaceId(
     espaceId: UUID,
     search?: string,
   ): Promise<MediaAggregate[]>;
-  deleteById(id: UUID): Promise<boolean>;
+  /** Resources of several spaces whose name matches, most recent first. */
+  searchInEspaces(
+    espaceIds: UUID[],
+    term: string,
+    options?: { categorie?: string; limit?: number },
+  ): Promise<MediaAggregate[]>;
+  /** Marks the media deleted; it then disappears from every query. */
+  softDeleteById(id: UUID): Promise<boolean>;
 }

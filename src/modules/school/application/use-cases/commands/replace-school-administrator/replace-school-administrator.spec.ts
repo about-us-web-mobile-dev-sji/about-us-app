@@ -6,6 +6,7 @@ import { MembershipStatus } from '../../../../domain/enums/membership-status.enu
 import { SchoolStatus } from '../../../../domain/enums/school-status.enum.js';
 import { InvalidReplacementException } from '../../../../domain/exceptions/invalid-replacement.exception.js';
 import { SchoolAdministratorNotFoundException } from '../../../../domain/exceptions/school-administrator-not-found.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
 import { inMemoryMemberships } from '../../../testing/school-test-helpers.js';
 import { SchoolRole } from '../../../../domain/enums/school-role.enum.js';
@@ -50,14 +51,21 @@ describe('ReplaceSchoolAdministratorUseCase', () => {
       revokedBy: null,
     });
 
-  const setup = (initial: SchoolMembership[], existingUsers = [newAdminId]) => {
+  const setup = (
+    initial: SchoolMembership[],
+    existingUsers = [newAdminId],
+    emails: Record<string, string> = {},
+    target: School = school,
+  ) => {
     const store = inMemoryMemberships(initial);
     const schools = {
-      findById: async (id: string) => (id === schoolId ? school : null),
+      findById: async (id: string) => (id === schoolId ? target : null),
     } as unknown as SchoolRepository;
     const memberships = store.repo;
     const users = {
-      exists: async (id: string) => existingUsers.includes(id),
+      requiresPasswordAuthentication: async () => false,
+      authenticationProfile: async (id: string) =>
+        existingUsers.includes(id) ? { id, email: emails[id] ?? `${id}@ecole.test` } : null,
     } as unknown as UserAccountService;
     const roleChanged = vi.fn();
     return {
@@ -72,7 +80,7 @@ describe('ReplaceSchoolAdministratorUseCase', () => {
     };
   };
 
-  it('revokes the previous admin membership and appoints a brand new admin', async () => {
+  it('demotes the previous admin to member and appoints a brand new admin', async () => {
     const ctx = setup([membership(oldAdminId, ADMIN)]);
 
     const out = await ctx.useCase.handle({
@@ -88,8 +96,8 @@ describe('ReplaceSchoolAdministratorUseCase', () => {
       newMembershipCreated: true,
     });
     const old = ctx.all().find((m) => m.userId === oldAdminId)!;
-    expect(old.status).toBe(MembershipStatus.REVOKED);
-    expect(old.revokedBy).toBe(performedBy);
+    expect(old.status).toBe(MembershipStatus.ACTIVE);
+    expect(old.role).toBe(SchoolRole.MEMBER);
     const created = ctx.all().find((m) => m.userId === newAdminId)!;
     expect(created.role).toBe(SchoolRole.ADMIN);
     expect(created.status).toBe(MembershipStatus.ACTIVE);
@@ -121,9 +129,7 @@ describe('ReplaceSchoolAdministratorUseCase', () => {
     });
 
     expect(out.previousAdminUserId).toBe(oldAdminId);
-    expect(
-      ctx.all().find((m) => m.userId === oldAdminId)!.status,
-    ).toBe(MembershipStatus.REVOKED);
+    expect(ctx.all().find((m) => m.userId === oldAdminId)!.role).toBe(SchoolRole.MEMBER);
   });
 
   it('promotes an existing member, reactivating an inactive or suspended membership', async () => {
@@ -199,5 +205,15 @@ describe('ReplaceSchoolAdministratorUseCase', () => {
     await expect(
       ctx.useCase.handle({ schoolId, newAdminUserId: '44444444-4444-4444-8444-444444444444', performedBy }),
     ).rejects.toBeInstanceOf(SchoolAdministratorNotFoundException);
+  });
+
+  it('refuses an administrator outside the allowed domains and leaves the current admin untouched', async () => {
+    const restricted = School.reconstitute({ ...school.toPrimitives(), allowedDomains: ['ecole.cm'] });
+    const ctx = setup([membership(oldAdminId, ADMIN)], [newAdminId], { [newAdminId]: 'perso@gmail.com' }, restricted);
+
+    await expect(ctx.useCase.handle({ schoolId, newAdminUserId: newAdminId, performedBy })).rejects.toBeInstanceOf(
+      SchoolEmailDomainNotAllowedException,
+    );
+    expect(ctx.all().find((m) => m.userId === oldAdminId)?.status).toBe(MembershipStatus.ACTIVE);
   });
 });

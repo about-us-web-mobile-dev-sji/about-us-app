@@ -32,6 +32,10 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.FORBIDDEN;
         message = 'Cannot delete the school root space via normal operations';
         break;
+      case 'SPACE_ROOT_MANAGER_FORBIDDEN':
+        status = HttpStatus.FORBIDDEN;
+        message = 'The school root has no manager: it is run by the school administrator';
+        break;
       case 'SPACE_CROSS_SCHOOL_MOVE_FORBIDDEN':
         status = HttpStatus.FORBIDDEN;
         message = 'Cannot move space across different schools';
@@ -64,9 +68,21 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.CONFLICT;
         message = 'Space already has an active manager';
         break;
+      case 'SPACE_MEMBER_IS_MANAGER':
+        status = HttpStatus.CONFLICT;
+        message = 'This member is the manager of the space; remove the manager instead';
+        break;
       case 'SPACE_MANAGER_NOT_FOUND':
         status = HttpStatus.NOT_FOUND;
         message = 'No active manager found for this space';
+        break;
+      case 'SPACE_MEMBER_NOT_IN_SCHOOL':
+        status = HttpStatus.UNPROCESSABLE_ENTITY;
+        message = 'User is not an active member of the school of this space';
+        break;
+      case 'SPACE_ACCESS_FORBIDDEN':
+        status = HttpStatus.FORBIDDEN;
+        message = 'User cannot read this space';
         break;
       case 'SPACE_MANAGEMENT_FORBIDDEN':
         status = HttpStatus.FORBIDDEN;

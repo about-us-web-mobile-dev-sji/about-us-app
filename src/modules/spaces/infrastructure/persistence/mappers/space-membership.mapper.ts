@@ -1,8 +1,5 @@
 import { SpaceMembership } from '../../../domain/entities/space-membership.js';
 import { SpaceMembershipEntity } from '../typeorm/space-membership.entity.js';
-import { SpaceMembershipRole } from '../../../domain/enums/space-membership-role.js';
-import { SpaceMembershipStatus } from '../../../domain/enums/space-membership-status.js';
-import type { UUID } from 'node:crypto';
 
 export class SpaceMembershipMapper {
   static toDomain(entity: SpaceMembershipEntity): SpaceMembership {

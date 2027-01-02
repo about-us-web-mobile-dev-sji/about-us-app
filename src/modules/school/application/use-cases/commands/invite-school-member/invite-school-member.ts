@@ -8,6 +8,7 @@ import { InvalidSchoolException } from '../../../../domain/exceptions/invalid-sc
 import { InvalidSchoolMembershipException } from '../../../../domain/exceptions/invalid-school-membership.exception.js';
 import { SchoolMembershipActionForbiddenException } from '../../../../domain/exceptions/school-membership-action-forbidden.exception.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import type { SchoolAuthorizationService } from '../../../services/school-authorization.service.js';
 import type { SchoolInvitationRepository } from '../../../../domain/repositories/i-school-invitation.repository.js';
 import type { SchoolMembershipRepository } from '../../../../domain/repositories/i-school-membership.repository.js';
@@ -54,10 +55,23 @@ export class InviteSchoolMemberUseCase {
       );
     }
 
-    await this.authorization.assertSchoolAdmin(
-      { userId: input.performedBy, platformAdmin: input.platformAdmin },
-      input.schoolId,
-    );
+    // An address outside the allowed domains (parent, speaker) may only be invited
+    // by the school administrator or the platform administrator, not a space manager.
+    if (input.spaceManager && !school.acceptsEmail(email)) {
+      throw new SchoolEmailDomainNotAllowedException();
+    }
+
+    // A space manager invites for its space only (checked by the spaces module).
+    if (input.spaceManager) {
+      if (!input.spaceId?.trim()) {
+        throw new InvalidSchoolMembershipException('A space is required for a space manager invitation');
+      }
+    } else {
+      await this.authorization.assertSchoolAdmin(
+        { userId: input.performedBy, platformAdmin: input.platformAdmin },
+        input.schoolId,
+      );
+    }
 
     const schoolMemberships = await this.memberships.findBySchool(
       input.schoolId,
@@ -65,6 +79,12 @@ export class InviteSchoolMemberUseCase {
 
     // Refuse people who already are, or can no longer be, members.
     const invitee = await this.users.notificationRecipientByEmail(email);
+    // The platform administrator already sees every school: it is never invited.
+    if (invitee && (await this.users.requiresPasswordAuthentication(invitee.id))) {
+      throw new SchoolMembershipActionForbiddenException(
+        'The platform administrator cannot be invited into a school',
+      );
+    }
     const existing = invitee
       ? schoolMemberships.find((m) => m.userId === invitee.id)
       : undefined;
@@ -93,6 +113,7 @@ export class InviteSchoolMemberUseCase {
       // appointed at the school's creation or through the replacement.
       role: SchoolRole.MEMBER,
       invitedBy: input.performedBy,
+      spaceId: input.spaceId,
     });
     const saved = await this.invitations.save(invitation);
 
@@ -102,8 +123,10 @@ export class InviteSchoolMemberUseCase {
       input.schoolId,
       email,
     );
+    // Only the invitation for the same space (or the school itself) is replaced:
+    // two managers may invite the same person into two spaces.
     for (const old of previous) {
-      if (old.id !== saved.id) {
+      if (old.id !== saved.id && (old.spaceId ?? null) === (saved.spaceId ?? null)) {
         old.cancel();
         await this.invitations.save(old);
       }
@@ -129,6 +152,7 @@ export class InviteSchoolMemberUseCase {
         role: primitives.role,
         status: primitives.status,
         expiresAt: primitives.expiresAt,
+        spaceId: primitives.spaceId ?? null,
       },
     };
   }

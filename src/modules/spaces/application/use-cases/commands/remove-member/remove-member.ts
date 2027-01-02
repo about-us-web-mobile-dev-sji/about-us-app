@@ -3,8 +3,7 @@ import type { SpaceRepository } from '../../../../domain/repositories/i-space.re
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { RemoveMemberInput, RemoveMemberOutput } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException, SpaceMemberNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceMemberNotFoundException, SpaceMemberIsManagerException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class RemoveMemberUseCase {
   constructor(
@@ -29,7 +28,7 @@ export class RemoveMemberUseCase {
     // 4. Si c'est le manager direct, on ne peut pas le supprimer simplement
     // Il faut d'abord le remplacer (use case AssignManager) ou utiliser RemoveManager
     if (membership.isManager()) {
-      throw new Error('Cannot remove direct manager. Use removeManager use case or assign a new manager first.');
+      throw new SpaceMemberIsManagerException(input.userId, space.id!);
     }
 
     // 5. Supprimer (soft delete)

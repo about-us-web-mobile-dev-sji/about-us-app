@@ -26,10 +26,17 @@ export class ListSchoolInvitationsUseCase {
       throw new InvalidSchoolMembershipException('PerformedBy is required');
     }
 
-    await this.authorization.assertSchoolAdmin(
-      { userId: input.performedBy, platformAdmin: input.platformAdmin },
-      input.schoolId,
-    );
+    // A space manager sees the invitations of its space only (checked by the spaces module).
+    if (input.spaceManager) {
+      if (!input.spaceId?.trim()) {
+        throw new InvalidSchoolMembershipException('A space is required for a space manager');
+      }
+    } else {
+      await this.authorization.assertSchoolAdmin(
+        { userId: input.performedBy, platformAdmin: input.platformAdmin },
+        input.schoolId,
+      );
+    }
 
     const school = await this.schools.findById(input.schoolId as UUID);
     if (!school) {
@@ -56,7 +63,7 @@ export class ListSchoolInvitationsUseCase {
     const now = new Date();
     const result = await this.invitations.findBySchoolPaginated(
       input.schoolId,
-      { status: input.status, search: input.search?.trim() || undefined },
+      { status: input.status, search: input.search?.trim() || undefined, spaceId: input.spaceId?.trim() || undefined },
       { page, limit },
       now,
     );

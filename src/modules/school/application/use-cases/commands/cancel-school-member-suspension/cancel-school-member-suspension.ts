@@ -25,7 +25,7 @@ export class CancelSchoolMemberSuspensionUseCase {
       throw new InvalidSchoolMembershipException('PerformedBy is required');
     }
 
-    const actor = { userId: input.performedBy };
+    const actor = { userId: input.performedBy, platformAdmin: input.platformAdmin };
     await this.authorization.assertSchoolAdmin(actor, input.schoolId);
     await this.authorization.assertSchoolWritable(input.schoolId);
 

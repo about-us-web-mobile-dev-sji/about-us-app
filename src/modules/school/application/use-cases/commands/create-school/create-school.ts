@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InvitationSentEvent } from '../../../events/invitation-sent.event.js';
+import { SCHOOL_CREATED, SchoolCreatedEvent } from '../../../events/school-created.event.js';
 import type { CreateSchoolInput } from './create-school.input.js';
 import type { CreateSchoolOutput } from './create-school.output.js';
 import type { SchoolRepository } from '../../../../domain/repositories/i-school.repository.js';
@@ -44,6 +45,12 @@ export class CreateSchoolUseCase {
     const savedSchool = await this.schools.save(school);
     const primitives = savedSchool.toPrimitives();
     if (!primitives.id) throw new UnpersistedSchoolException();
+
+    // Root space of the school tree (spaces module), awaited so the tree is ready.
+    await this.eventEmitter.emitAsync(
+      SCHOOL_CREATED,
+      new SchoolCreatedEvent(primitives.id, primitives.name),
+    );
 
     if (primitives.email) {
       const { invitation, token } = SchoolInvitation.issue({

@@ -12,6 +12,8 @@ export interface SchoolInvitationFilters {
   status?: TrackedInvitationStatus;
   /** Case-insensitive match on the invited e-mail. */
   search?: string;
+  /** Only the invitations that also open this space. */
+  spaceId?: string;
 }
 
 export const SCHOOL_INVITATION_REPOSITORY = Symbol(

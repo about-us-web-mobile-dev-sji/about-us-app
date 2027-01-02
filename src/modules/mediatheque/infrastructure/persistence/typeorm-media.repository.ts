@@ -25,6 +25,11 @@ export class TypeormMediaRepository implements MediaRepository {
     return entity ? MediaMapper.toDomain(entity) : null;
   }
 
+  async findBySha256InEspace(espaceId: UUID, sha256: string): Promise<MediaAggregate | null> {
+    const entity = await this.repo.findOneBy({ espaceId, sha256 });
+    return entity ? MediaMapper.toDomain(entity) : null;
+  }
+
   async findByEspaceId(
     espaceId: UUID,
     search?: string,
@@ -46,8 +51,27 @@ export class TypeormMediaRepository implements MediaRepository {
     return entities.map((entity) => MediaMapper.toDomain(entity));
   }
 
-  async deleteById(id: UUID): Promise<boolean> {
-    const result = await this.repo.delete({ id });
+  async searchInEspaces(
+    espaceIds: UUID[],
+    term: string,
+    options: { categorie?: string; limit?: number } = {},
+  ): Promise<MediaAggregate[]> {
+    if (espaceIds.length === 0 || !term.trim()) return [];
+    const qb = this.repo
+      .createQueryBuilder('media')
+      .where('media.espace_id IN (:...espaceIds)', { espaceIds })
+      .andWhere('media.nom ILIKE :q', { q: `%${term.trim()}%` })
+      .orderBy('media.created_at', 'DESC')
+      .take(options.limit ?? 20);
+    if (options.categorie) {
+      qb.andWhere('media.categorie = :categorie', { categorie: options.categorie });
+    }
+    const entities = await qb.getMany();
+    return entities.map((entity) => MediaMapper.toDomain(entity));
+  }
+
+  async softDeleteById(id: UUID): Promise<boolean> {
+    const result = await this.repo.softDelete({ id });
     return (result.affected ?? 0) > 0;
   }
 }

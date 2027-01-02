@@ -43,6 +43,9 @@ export class SpaceEntity {
   @Column({ type: 'text', nullable: true })
   description!: string | null;
 
+  @Column({ type: 'varchar', length: 8, default: 'fr' })
+  langue!: string;
+
   @Column({ type: 'varchar', length: 100, nullable: true, name: 'member_designation_key' })
   memberDesignationKey!: string | null;
 

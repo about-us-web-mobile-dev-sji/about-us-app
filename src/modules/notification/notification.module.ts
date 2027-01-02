@@ -11,7 +11,7 @@ import {
   NOTIFICATION_REPOSITORY,
   type NotificationRepository,
 } from './domain/repositories/i-notification.repository.js';
-import { EMAIL_SENDER } from './application/gateways/i-email-sender.gateway.js';
+import { EMAIL_SENDER, type EmailSender } from './application/gateways/i-email-sender.gateway.js';
 import { NOTIFICATION_TEMPLATES } from './application/gateways/i-notification-templates.gateway.js';
 import { SendNotification } from './application/use-cases/commands/send-notification/send-notification.js';
 import { SendInvitationEmail } from './application/use-cases/commands/send-invitation-email/send-invitation-email.js';
@@ -23,6 +23,7 @@ import { NotificationEntity } from './infrastructure/persistence/typeorm/notific
 import { TypeormNotificationRepository } from './infrastructure/persistence/typeorm-notification.repository.js';
 import { CatalogNotificationTemplates } from './infrastructure/templates/notification-templates.js';
 import { SmtpEmailSender } from './infrastructure/email/smtp-email-sender.js';
+import { BrevoEmailSender } from './infrastructure/email/brevo-email-sender.js';
 import { NotificationController } from './infrastructure/http/notification.controller.js';
 import { NotificationListener } from './infrastructure/events/notification.listener.js';
 import { NotificationExceptionFilter } from './infrastructure/http/notification-exception.filter.js';
@@ -62,7 +63,10 @@ const logger = new Logger('Notifications');
     {
       provide: EMAIL_SENDER,
       inject: [NOTIFICATION_CONFIG],
-      useFactory: (config: NotificationConfig) => new SmtpEmailSender(config),
+      useFactory: (config: NotificationConfig) =>
+        config.emailProvider === 'brevo'
+          ? new BrevoEmailSender(config)
+          : new SmtpEmailSender(config),
     },
     {
       provide: SendNotification,
@@ -77,7 +81,7 @@ const logger = new Logger('Notifications');
         notifications: NotificationRepository,
         users: UserAccountService,
         templates: CatalogNotificationTemplates,
-        email: SmtpEmailSender,
+        email: EmailSender,
         config: NotificationConfig,
       ) =>
         new SendNotification(notifications, users, templates, email, config, (fields) =>
@@ -113,7 +117,7 @@ const logger = new Logger('Notifications');
       inject: [NOTIFICATION_TEMPLATES, EMAIL_SENDER, NOTIFICATION_CONFIG],
       useFactory: (
         templates: CatalogNotificationTemplates,
-        email: SmtpEmailSender,
+        email: EmailSender,
         config: NotificationConfig,
       ) => new SendInvitationEmail(templates, email, config),
     },

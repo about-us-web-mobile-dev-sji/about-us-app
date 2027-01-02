@@ -1,5 +1,6 @@
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
+import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { UUID } from 'node:crypto';
 
 export interface CanManageOutput {
@@ -12,6 +13,7 @@ export class CanManageUseCase {
   constructor(
     private readonly spaces: SpaceRepository,
     private readonly memberships: SpaceMembershipRepository,
+    private readonly schools: SchoolMembershipGateway,
   ) {}
 
   async handle(userId: UUID, targetSpaceId: UUID): Promise<CanManageOutput> {
@@ -48,6 +50,13 @@ export class CanManageUseCase {
       if (targetPath === managedSpace.path.value || targetPath.startsWith(managedSpace.path.value + '/')) {
         managingSpaceIds.push(membership.spaceId);
       }
+    }
+
+    // 4. Le rôle de gérant ne vaut que tant que l'utilisateur peut lire l'école :
+    // adhésion active, école lisible, adresse dans les domaines autorisés. Un membre
+    // suspendu ou révoqué, ou un administrateur remplacé, perd ses espaces.
+    if (managingSpaceIds.length > 0 && !(await this.schools.readableSchoolIds(userId)).has(targetSpace.schoolId)) {
+      managingSpaceIds.length = 0;
     }
 
     return {

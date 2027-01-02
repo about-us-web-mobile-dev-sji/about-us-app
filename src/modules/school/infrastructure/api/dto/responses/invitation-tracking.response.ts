@@ -14,6 +14,7 @@ export class InvitationTrackingResponse {
   invitedBy!: UserSummary;
   acceptedAt!: Date | null;
   acceptedBy!: UserSummary | null;
+  spaceId!: string | null;
 
   static fromOutput(output: SchoolInvitationOutput, users: UserSummaries): InvitationTrackingResponse {
     return {
@@ -27,6 +28,7 @@ export class InvitationTrackingResponse {
       invitedBy: summaryOf(users, output.invitedBy),
       acceptedAt: output.acceptedAt,
       acceptedBy: summaryOf(users, output.acceptedBy),
+      spaceId: output.spaceId,
     };
   }
 

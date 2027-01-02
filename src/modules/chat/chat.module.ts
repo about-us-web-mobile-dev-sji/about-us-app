@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
+import { TypeOrmModule, getRepositoryToken } from '@nestjs/typeorm';
+import type { Repository } from 'typeorm';
 import { AuthModule } from '../auth/auth.module.js';
 import {
   AI_SERVICE_CONFIG,
@@ -11,43 +12,36 @@ import {
 } from '../mediatheque/domain/repositories/i-media.repository.js';
 import { MediathequeModule } from '../mediatheque/mediatheque.module.js';
 import { SpacesModule } from '../spaces/spaces.module.js';
+import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
 import { AI_CHAT, type AiChatGateway } from './application/gateways/i-ai-chat.gateway.js';
-import { ChatScopeResolver } from './application/services/chat-scope.resolver.js';
+import { AskInConversation } from './application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { ReportMessage } from './application/use-cases/commands/report-message/report-message.js';
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
-import { RenameChatConversation } from './application/use-cases/commands/rename-chat-conversation.js';
-import { DeleteChatConversation } from './application/use-cases/commands/delete-chat-conversation.js';
-import { SetChatConversationPinned } from './application/use-cases/commands/set-chat-conversation-pinned.js';
-import { GetChatConversation } from './application/use-cases/queries/get-chat-conversation.js';
-import { ListChatConversations } from './application/use-cases/queries/list-chat-conversations.js';
+import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
+import { GetConversation } from './application/use-cases/queries/get-conversation/get-conversation.js';
+import { UserModule } from '../user/user.module.js';
+import { ListReportedAnswers } from './application/use-cases/queries/list-reported-answers/list-reported-answers.js';
+import { ListConversations } from './application/use-cases/queries/list-conversations/list-conversations.js';
+import {
+  CONVERSATION_REPOSITORY,
+  type ConversationRepository,
+} from './domain/repositories/i-conversation.repository.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
-import {
-  CHAT_CONVERSATION_REPOSITORY,
-  type ChatConversationRepository,
-} from './domain/repositories/chat-conversation.repository.js';
-import { TypeormChatConversationRepository } from './infrastructure/persistence/typeorm-chat-conversation.repository.js';
-import { ChatConversationEntity } from './infrastructure/persistence/typeorm/chat-conversation.entity.js';
-import { ChatMessageEntity } from './infrastructure/persistence/typeorm/chat-message.entity.js';
+import { TypeormConversationRepository } from './infrastructure/persistence/typeorm-conversation.repository.js';
+import { ConversationMessageOrmEntity } from './infrastructure/persistence/typeorm/conversation-message.entity.js';
+import { ConversationOrmEntity } from './infrastructure/persistence/typeorm/conversation.entity.js';
 
 @Module({
   imports: [
     AuthModule,
+    UserModule,
     SpacesModule,
     MediathequeModule,
-    TypeOrmModule.forFeature([ChatConversationEntity, ChatMessageEntity]),
+    TypeOrmModule.forFeature([ConversationOrmEntity, ConversationMessageOrmEntity]),
   ],
   controllers: [ChatController],
   providers: [
-    ChatScopeResolver,
-    ListChatConversations,
-    GetChatConversation,
-    RenameChatConversation,
-    DeleteChatConversation,
-    SetChatConversationPinned,
-    {
-      provide: CHAT_CONVERSATION_REPOSITORY,
-      useClass: TypeormChatConversationRepository,
-    },
     {
       provide: AI_CHAT,
       inject: [AI_SERVICE_CONFIG],
@@ -55,18 +49,58 @@ import { ChatMessageEntity } from './infrastructure/persistence/typeorm/chat-mes
     },
     {
       provide: SendChat,
-      inject: [
-        ChatScopeResolver,
-        MEDIA_REPOSITORY,
-        AI_CHAT,
-        CHAT_CONVERSATION_REPOSITORY,
-      ],
+      inject: [ReadableSpacesResolver, MEDIA_REPOSITORY, AI_CHAT],
       useFactory: (
-        scope: ChatScopeResolver,
+        scope: ReadableSpacesResolver,
         medias: MediaRepository,
         aiChat: AiChatGateway,
-        conversations: ChatConversationRepository,
-      ) => new SendChat(scope, medias, aiChat, conversations),
+      ) => new SendChat(scope, medias, aiChat),
+    },
+    {
+      provide: CONVERSATION_REPOSITORY,
+      inject: [
+        getRepositoryToken(ConversationOrmEntity),
+        getRepositoryToken(ConversationMessageOrmEntity),
+      ],
+      useFactory: (
+        conversations: Repository<ConversationOrmEntity>,
+        messages: Repository<ConversationMessageOrmEntity>,
+      ) => new TypeormConversationRepository(conversations, messages),
+    },
+    {
+      provide: AskInConversation,
+      inject: [SendChat, CONVERSATION_REPOSITORY],
+      useFactory: (sendChat: SendChat, conversations: ConversationRepository) =>
+        new AskInConversation(sendChat, conversations),
+    },
+    {
+      provide: ListReportedAnswers,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new ListReportedAnswers(conversations),
+    },
+    {
+      provide: ListConversations,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new ListConversations(conversations),
+    },
+    {
+      provide: GetConversation,
+      inject: [CONVERSATION_REPOSITORY, MEDIA_REPOSITORY, ReadableSpacesResolver],
+      useFactory: (
+        conversations: ConversationRepository,
+        medias: MediaRepository,
+        scope: ReadableSpacesResolver,
+      ) => new GetConversation(conversations, medias, scope),
+    },
+    {
+      provide: SetMessageSaved,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new SetMessageSaved(conversations),
+    },
+    {
+      provide: ReportMessage,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new ReportMessage(conversations),
     },
   ],
 })

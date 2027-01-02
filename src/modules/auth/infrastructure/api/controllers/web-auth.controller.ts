@@ -1,3 +1,5 @@
+import { RateLimit } from '../../../../../shared/infrastructure/http/rate-limit.js';
+import { Public } from '../decorators/public.decorator.js';
 import {
   Body,
   Controller,
@@ -30,6 +32,7 @@ import { toWebSessionResponse } from '../mappers/auth-response.mapper.js';
 import { accessToken } from '../auth-transport.js';
 import { WebSessionCookies } from '../web-session-cookies.js';
 
+@Public()
 @Controller('auth/web')
 export class WebAuthController {
   constructor(
@@ -43,6 +46,8 @@ export class WebAuthController {
     @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
+  // Freine le test de mots de passe en rafale : 10 essais par quart d'heure et par IP.
+  @RateLimit({ limit: 10, windowMs: 15 * 60_000 })
   @Post('login/email')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')

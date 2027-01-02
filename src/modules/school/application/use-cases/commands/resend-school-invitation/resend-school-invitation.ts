@@ -38,6 +38,17 @@ export class ResendSchoolInvitationUseCase {
       throw new SchoolInvitationInvalidException('This invitation has already been accepted');
     }
 
+    // A resent invitation keeps its space and its author: the invitee still joins
+    // the manager's space, in the manager's name, on acceptance.
+    if (invitation.spaceId) {
+      return this.invite.handle({
+        schoolId: input.schoolId,
+        email: invitation.email,
+        performedBy: invitation.invitedBy,
+        spaceId: invitation.spaceId,
+        spaceManager: true,
+      });
+    }
     return this.invite.handle({
       schoolId: input.schoolId,
       email: invitation.email,

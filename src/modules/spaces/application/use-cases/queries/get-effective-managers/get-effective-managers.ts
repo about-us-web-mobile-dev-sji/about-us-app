@@ -1,60 +1,36 @@
 import { SpaceMembership } from '../../../../domain/entities/space-membership.js';
-import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceMembershipRepository } from '../../../../domain/repositories/i-space-membership.repository.js';
 import type { GetEffectiveManagersInput, GetEffectiveManagersOutput, GetMembersOutputItem } from '../../../dto/space-membership.dto.js';
-import { SpaceNotFoundException } from '../../../../domain/exceptions/space.exceptions.js';
+import type { SchoolMembershipGateway } from '../../../ports/school-membership.gateway.js';
 import type { UUID } from 'node:crypto';
 
 export class GetEffectiveManagersUseCase {
   constructor(
     private readonly spaces: SpaceRepository,
     private readonly memberships: SpaceMembershipRepository,
+    private readonly schools: SchoolMembershipGateway,
   ) {}
 
   async handle(input: GetEffectiveManagersInput): Promise<GetEffectiveManagersOutput> {
-    // 1. Vérifier que l'espace existe
     const space = await this.spaces.findByIdOrThrow(input.spaceId);
+    // Même règle que l'autorisation : un gérant qui ne peut plus lire l'école ne gère plus rien.
+    const stillManages = async (membership: SpaceMembership | null) =>
+      membership !== null && (await this.schools.readableSchoolIds(membership.userId as UUID)).has(space.schoolId);
 
-    // 2. Manager direct
-    const directManager = await this.memberships.findDirectManager(space.id!);
+    const direct = await this.memberships.findDirectManager(space.id!);
 
-    // 3. Managers hérités (ancêtres qui ont un manager)
+    // Ancêtres de la racine vers le parent, chacun une seule fois.
+    const ancestorIds = space.path.value.split('/').filter(Boolean).slice(0, -1);
     const inheritedManagers: GetMembersOutputItem[] = [];
-    let currentAncestor: Space | null = space;
-    
-    while ((currentAncestor = currentAncestor.path.getAncestorPath() ? 
-      await this.spaces.findById(currentAncestor.path.getAncestorPath()!.getLastSegment() as UUID) : 
-      null)) {
-      // Get the ancestor space by its ID (last segment of ancestor path)
-      const ancestorPath = currentAncestor.path.getAncestorPath();
-      if (!ancestorPath) break;
-      
-      const ancestorSpace = await this.spaces.findById(ancestorPath.getLastSegment() as UUID);
-      if (!ancestorSpace) break;
-      
-      const ancestorManager = await this.memberships.findDirectManager(ancestorSpace.id!);
-      if (ancestorManager) {
-        inheritedManagers.push(this.toOutput(ancestorManager));
-      }
-    }
-
-    // Actually, let's do this more efficiently by walking up the path
-    // Get all ancestors and check each for direct manager
-    const pathParts = space.path.value.split('/').filter(Boolean);
-    // Remove the last part (the space itself)
-    pathParts.pop();
-    
-    for (const ancestorId of pathParts.reverse()) { // From root to parent
-      const ancestorManager = await this.memberships.findDirectManager(ancestorId as UUID);
-      if (ancestorManager) {
-        inheritedManagers.push(this.toOutput(ancestorManager));
-      }
+    for (const ancestorId of ancestorIds) {
+      const manager = await this.memberships.findDirectManager(ancestorId as UUID);
+      if (await stillManages(manager)) inheritedManagers.push(this.toOutput(manager!));
     }
 
     return {
       spaceId: space.id!,
-      directManager: directManager ? this.toOutput(directManager) : null,
+      directManager: (await stillManages(direct)) ? this.toOutput(direct!) : null,
       inheritedManagers,
     };
   }

@@ -5,6 +5,8 @@ import type { PaginationParams } from '../../../../../../shared/domain/paginatio
 export interface ListSchoolMembersInput {
   schoolId: string;
   performedBy: string;
+  /** Set by the HTTP layer for the platform administrator: full view of any school. */
+  platformAdmin?: boolean;
   status?: MembershipStatus;
   role?: SchoolRole;
   search?: string;

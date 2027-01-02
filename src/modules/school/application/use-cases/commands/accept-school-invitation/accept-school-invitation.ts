@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InvitationAcceptedEvent } from '../../../events/invitation-accepted.event.js';
+import { SCHOOL_MEMBER_JOINED, SchoolMemberJoinedEvent } from '../../../events/school-member-joined.event.js';
 import { SchoolInvitation } from '../../../../domain/entities/school-invitation.entity.js';
 import { SchoolMembership } from '../../../../domain/entities/school-membership.entity.js';
 import { SchoolRole } from '../../../../domain/enums/school-role.enum.js';
@@ -11,6 +12,7 @@ import { SchoolInvitationInvalidException } from '../../../../domain/exceptions/
 import { SchoolInvitationMismatchException } from '../../../../domain/exceptions/school-invitation-mismatch.exception.js';
 import { SchoolMembershipActionForbiddenException } from '../../../../domain/exceptions/school-membership-action-forbidden.exception.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import type { SchoolInvitationRepository } from '../../../../domain/repositories/i-school-invitation.repository.js';
 import type { SchoolMembershipRepository } from '../../../../domain/repositories/i-school-membership.repository.js';
 import type { SchoolRepository } from '../../../../domain/repositories/i-school.repository.js';
@@ -66,6 +68,18 @@ export class AcceptSchoolInvitation {
     ) {
       throw new SchoolInvitationMismatchException();
     }
+    // The platform administrator already sees every school: it never joins one.
+    if (input.platformAdmin) {
+      throw new SchoolMembershipActionForbiddenException(
+        'The platform administrator cannot join a school',
+      );
+    }
+    // Outside the allowed domains, only an invitation from the school or platform
+    // administrator admits the person; a space manager's invitation does not.
+    const outsideDomains = !school.acceptsEmail(accepter.email);
+    if (outsideDomains && invitation.spaceId) {
+      throw new SchoolEmailDomainNotAllowedException();
+    }
 
     const invitedAsAdmin = invitation.role === SchoolRole.ADMIN;
     if (invitedAsAdmin) {
@@ -110,6 +124,7 @@ export class AcceptSchoolInvitation {
         grantedBy: invitation.invitedBy,
       });
     }
+    if (outsideDomains) membership.allowOutsideDomains();
     const savedMembership = await this.memberships.save(membership);
 
     invitation.accept(input.userId);
@@ -123,7 +138,12 @@ export class AcceptSchoolInvitation {
         school.name,
         input.userId,
         new Date(),
+        invitation.spaceId,
       ),
+    );
+    this.eventEmitter.emit(
+      SCHOOL_MEMBER_JOINED,
+      new SchoolMemberJoinedEvent(input.schoolId, input.userId, invitation.invitedBy),
     );
 
     return {

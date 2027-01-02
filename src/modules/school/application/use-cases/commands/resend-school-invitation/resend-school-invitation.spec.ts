@@ -20,6 +20,7 @@ describe('ResendSchoolInvitationUseCase', () => {
     const invitations = inMemoryInvitations([
       pendingInvitation('i-expired', 'late@ecole.test', SchoolRole.MEMBER, { expiresAt: new Date(2020, 0, 1) }),
       pendingInvitation('i-accepted', 'done@ecole.test', SchoolRole.MEMBER, { status: InvitationStatus.ACCEPTED }),
+      pendingInvitation('i-space', 'eleve@ecole.test', SchoolRole.MEMBER, { spaceId: 'space-1', invitedBy: 'staff' }),
     ]);
     const invite = { handle: vi.fn(async () => ({ invitation: {} })) };
     return {
@@ -37,6 +38,14 @@ describe('ResendSchoolInvitationUseCase', () => {
     await useCase.handle({ schoolId: SCHOOL_ID, invitationId: 'i-expired', performedBy: 'admin' });
     expect(invite.handle).toHaveBeenCalledWith(
       expect.objectContaining({ schoolId: SCHOOL_ID, email: 'late@ecole.test', performedBy: 'admin' }),
+    );
+  });
+
+  it('keeps the space and the manager of a space invitation', async () => {
+    const { useCase, invite } = setup();
+    await useCase.handle({ schoolId: SCHOOL_ID, invitationId: 'i-space', performedBy: 'admin' });
+    expect(invite.handle).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'eleve@ecole.test', performedBy: 'staff', spaceId: 'space-1', spaceManager: true }),
     );
   });
 

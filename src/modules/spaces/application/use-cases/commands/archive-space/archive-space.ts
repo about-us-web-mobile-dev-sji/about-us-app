@@ -1,9 +1,7 @@
-import { Space } from '../../../../domain/entities/space.js';
 import type { SpaceRepository } from '../../../../domain/repositories/i-space.repository.js';
 import type { SpaceAuthorizationGateway } from '../../../ports/space-authorization.gateway.js';
 import type { ArchiveSpaceInput, ArchiveSpaceOutput } from '../../../dto/space.dto.js';
-import { SpaceNotFoundException, SpaceAlreadyArchivedException, SpaceDeletedException } from '../../../../domain/exceptions/space.exceptions.js';
-import type { UUID } from 'node:crypto';
+import { SpaceAlreadyArchivedException, SpaceDeletedException } from '../../../../domain/exceptions/space.exceptions.js';
 
 export class ArchiveSpaceUseCase {
   constructor(

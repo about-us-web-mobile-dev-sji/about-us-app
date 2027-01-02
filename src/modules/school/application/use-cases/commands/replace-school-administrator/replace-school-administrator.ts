@@ -9,6 +9,7 @@ import { SchoolMemberRoleChangedEvent } from '../../../events/school-member-role
 import { MembershipStatus } from '../../../../domain/enums/membership-status.enum.js';
 import { SchoolNotFoundException } from '../../../../domain/exceptions/school-not-found.exception.js';
 import { InvalidReplacementException } from '../../../../domain/exceptions/invalid-replacement.exception.js';
+import { SchoolEmailDomainNotAllowedException } from '../../../../domain/exceptions/school-email-domain-not-allowed.exception.js';
 import { SchoolAdministratorNotFoundException } from '../../../../domain/exceptions/school-administrator-not-found.exception.js';
 
 export class ReplaceSchoolAdministratorUseCase {
@@ -37,9 +38,18 @@ export class ReplaceSchoolAdministratorUseCase {
       throw new SchoolNotFoundException(input.schoolId);
     }
 
-    const newAdminExists = await this.users.exists(input.newAdminUserId);
-    if (!newAdminExists) {
+    const newAdmin = await this.users.authenticationProfile(input.newAdminUserId);
+    if (!newAdmin) {
       throw new SchoolAdministratorNotFoundException(input.newAdminUserId);
+    }
+    // The platform administrator already sees every school: it is never its administrator.
+    if (await this.users.requiresPasswordAuthentication(input.newAdminUserId)) {
+      throw new InvalidReplacementException('The platform administrator cannot administer a school');
+    }
+    // Same rule as invitations: the administrator's address must belong to the
+    // school's allowed domains, when the school restricts them.
+    if (!school.acceptsEmail(newAdmin.email)) {
+      throw new SchoolEmailDomainNotAllowedException();
     }
 
     // The school's administrator is whoever holds a live membership with the
@@ -77,8 +87,10 @@ export class ReplaceSchoolAdministratorUseCase {
     const previousAdmins = currentAdmins.filter(
       (m) => m.userId !== input.newAdminUserId,
     );
+    // The previous administrator stays in the school as a member: revoking it would
+    // forbid ever inviting it again.
     for (const previous of previousAdmins) {
-      previous.revoke(input.performedBy);
+      previous.changeRole(SchoolRole.MEMBER);
       await this.memberships.save(previous);
     }
     const previousAdminUserId = previousAdmins[0]?.userId ?? null;
@@ -116,6 +128,7 @@ export class ReplaceSchoolAdministratorUseCase {
       schoolId: input.schoolId,
       previousAdminUserId,
       newAdminUserId: input.newAdminUserId,
+      // Kept for the API: the previous administrator lost the role (now a member).
       membershipRevoked: previousAdmins.length > 0,
       newMembershipCreated: !existingMembership,
     };

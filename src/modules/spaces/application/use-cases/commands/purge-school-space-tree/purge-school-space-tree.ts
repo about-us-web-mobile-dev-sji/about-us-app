@@ -24,16 +24,10 @@ export class PurgeSchoolSpaceTreeUseCase {
 
     let deletedMembershipsCount = 0;
 
-    // 2. Supprimer toutes les memberships de ces espaces
+    // 2. Adhésions des espaces : elles sont conservées (historique) et comptées ;
+    //    un espace supprimé ne donne plus aucun droit, ni lecture ni gestion.
     for (const spaceId of spaceIds) {
-      const memberships = await this.memberships.findMembershipsBySpace(spaceId);
-      for (const membership of memberships) {
-        // Hard delete ou soft delete selon la politique
-        // Ici on fait un hard delete pour purge complète
-        // Le repository n'a pas de delete, on peut ajouter une méthode ou faire soft delete
-        // Pour l'instant, on compte
-        deletedMembershipsCount++;
-      }
+      deletedMembershipsCount += (await this.memberships.findMembershipsBySpace(spaceId)).length;
     }
 
     // 3. Supprimer tous les espaces (hard delete pour purge)

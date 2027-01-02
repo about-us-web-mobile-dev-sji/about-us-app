@@ -1,9 +1,11 @@
-import { Entity, Column, PrimaryGeneratedColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, Index } from 'typeorm';
 import { MembershipStatus } from '../../../domain/enums/membership-status.enum.js';
 import { SchoolRole } from '../../../domain/enums/school-role.enum.js';
 import { millisecondsTransformer } from '../../../../../shared/infrastructure/database/milliseconds.transformer.js';
 
 
+// One membership per person and school (the code reads a single row).
+@Index('uq_school_memberships_school_user', ['schoolId', 'userId'], { unique: true })
 @Entity({ schema: 'school', name: 'school_memberships' })
 export class SchoolMembershipEntity {
   @PrimaryGeneratedColumn('uuid')
@@ -50,5 +52,9 @@ export class SchoolMembershipEntity {
 
   @Column({ type: 'uuid', nullable: true, name: 'revoked_by' })
   revokedBy!: string | null;
+
+  /** Admitted outside the allowed domains (external person invited by an administrator). */
+  @Column({ type: 'boolean', name: 'outside_domains', default: false })
+  outsideDomains!: boolean;
 
 }

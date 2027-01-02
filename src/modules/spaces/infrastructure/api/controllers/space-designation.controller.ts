@@ -7,7 +7,7 @@ import {
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthGuard } from '../../../../auth/infrastructure/api/guard/auth.guard.js';
 import { RolesGuard } from '../../../../auth/infrastructure/api/guard/roles.guard.js';
-import { GetSpacesByDesignationKeyQueryDto, GetSpacesByDesignationKeyOutput } from '../dto/space.dto.js';
+import { GetSpacesByDesignationKeyQueryDto } from '../dto/space.dto.js';
 import { SpaceResponseDto, PaginatedResponseDto } from '../dto/space.dto.js';
 import { GetSpacesByDesignationKeyUseCase } from '../../../application/use-cases/queries/get-spaces-by-designation-key/get-spaces-by-designation-key.js';
 import type { UUID } from 'node:crypto';

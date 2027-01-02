@@ -39,7 +39,7 @@ export async function createTestDatabase() {
   };
   try {
     await source.initialize();
-    await source.query('CREATE SCHEMA IF NOT EXISTS auth');
+    await source.query('CREATE SCHEMA IF NOT EXISTS authentication');
     await source.query('CREATE SCHEMA IF NOT EXISTS "user"');
     await source.synchronize();
   } catch (error) {

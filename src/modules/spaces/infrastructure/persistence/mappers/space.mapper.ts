@@ -2,9 +2,6 @@ import { Space } from '../../../domain/entities/space.js';
 import { SpaceEntity } from '../typeorm/space.entity.js';
 import { SpacePath } from '../../../domain/value-objects/space-path.js';
 import { MemberDesignation } from '../../../domain/value-objects/member-designation.js';
-import { SpaceKind } from '../../../domain/enums/space-kind.js';
-import { SpaceStatus } from '../../../domain/enums/space-status.js';
-import type { UUID } from 'node:crypto';
 
 export class SpaceMapper {
   static toDomain(entity: SpaceEntity): Space {
@@ -17,6 +14,7 @@ export class SpaceMapper {
       kind: entity.kind,
       name: entity.name,
       description: entity.description,
+      langue: entity.langue ?? 'fr',
       memberDesignation: entity.memberDesignationKey
         ? MemberDesignation.create(
             entity.memberDesignationKey,
@@ -46,6 +44,7 @@ export class SpaceMapper {
     entity.kind = primitives.kind;
     entity.name = primitives.name;
     entity.description = primitives.description;
+    entity.langue = primitives.langue ?? 'fr';
     entity.memberDesignationKey = primitives.memberDesignation?.key ?? null;
     entity.memberDesignationSingular = primitives.memberDesignation?.singular ?? null;
     entity.memberDesignationPlural = primitives.memberDesignation?.plural ?? null;
