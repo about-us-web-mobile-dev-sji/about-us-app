@@ -47,6 +47,7 @@ describe('InviteSchoolMemberUseCase', () => {
     };
     const accounts = o.accounts ?? {};
     const users = {
+      requiresPasswordAuthentication: async (id: string) => id === 'root-user',
       notificationRecipientByEmail: async (email: string) =>
         accounts[email] ? { id: accounts[email] } : null,
     } as unknown as UserAccountService;
@@ -68,14 +69,17 @@ describe('InviteSchoolMemberUseCase', () => {
 
   beforeEach(() => emit.mockClear());
 
-  it('refuses an address outside the school\'s allowed Google domains', async () => {
-    const ctx = setup([membershipOf('admin', SchoolRole.ADMIN)], { allowedDomains: ['lycee.cm'] });
+  it('lets the administrator invite an external address, but not a space manager', async () => {
+    const ctx = setup([membershipOf('admin', SchoolRole.ADMIN), membershipOf('u', SchoolRole.MEMBER)], { allowedDomains: ['lycee.cm'] });
 
     await expect(
-      ctx.useCase.handle({ ...base, email: 'eleve@gmail.com', performedBy: 'admin' }),
+      ctx.useCase.handle({ ...base, email: 'parent@gmail.com', performedBy: 'admin' }),
+    ).resolves.toBeDefined();
+    await expect(
+      ctx.useCase.handle({ ...base, email: 'eleve@gmail.com', performedBy: 'u', spaceId: 'space-1', spaceManager: true }),
     ).rejects.toMatchObject({ code: 'SCHOOL_EMAIL_DOMAIN_NOT_ALLOWED' });
     await expect(
-      ctx.useCase.handle({ ...base, email: 'eleve@lycee.cm', performedBy: 'admin' }),
+      ctx.useCase.handle({ ...base, email: 'eleve@lycee.cm', performedBy: 'u', spaceId: 'space-1', spaceManager: true }),
     ).resolves.toBeDefined();
   });
 
@@ -176,6 +180,25 @@ describe('InviteSchoolMemberUseCase', () => {
       );
       await expect(ctx.useCase.handle({ ...base, performedBy: 'admin' })).resolves.toBeDefined();
     });
+  });
+
+  it('never invites the platform administrator', async () => {
+    const ctx = setup([membershipOf('admin', SchoolRole.ADMIN)], { accounts: { 'new@ecole.test': 'root-user' } });
+    await expect(ctx.useCase.handle({ ...base, performedBy: 'admin' })).rejects.toBeInstanceOf(
+      SchoolMembershipActionForbiddenException,
+    );
+  });
+
+  it('keeps pending invitations for other spaces when a manager invites again', async () => {
+    const ctx = setup([membershipOf('admin', SchoolRole.ADMIN), membershipOf('u', SchoolRole.MEMBER)]);
+    await ctx.useCase.handle({ ...base, performedBy: 'u', spaceId: 'space-1', spaceManager: true });
+    await ctx.useCase.handle({ ...base, performedBy: 'u', spaceId: 'space-2', spaceManager: true });
+    await ctx.useCase.handle({ ...base, performedBy: 'u', spaceId: 'space-2', spaceManager: true });
+    expect(ctx.invitations().map((i) => [i.spaceId, i.status])).toEqual([
+      ['space-1', InvitationStatus.PENDING],
+      ['space-2', InvitationStatus.CANCELLED],
+      ['space-2', InvitationStatus.PENDING],
+    ]);
   });
 
   it('cancels earlier pending invitations when inviting the same address again', async () => {

@@ -265,6 +265,25 @@ describe('ReadableSpacesResolver', () => {
     expect(allowed).toEqual([]);
   });
 
+  it('donne au gérant d’un espace ses descendants en plus de ses ancêtres', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
+    const manager = membership(CLASS_A);
+    manager.promoteToManager();
+    memberships.findMembershipsByUser = vi.fn(async () => [manager]);
+    spaces.findSubtree = vi.fn(async (id: UUID) => ALL_SPACES.filter((sp) => sp.path.value.includes(id)));
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(USER_ID, GlobalRole.USER);
+    expect([...allowed].sort()).toEqual([ROOT, CLASS_A, GROUP_A1].sort());
+  });
+
+  it('donne à l’administrateur de l’école tous ses espaces, sans adhésion d’espace', async () => {
+    const { spaces, memberships, schools } = fakeScopeRepository([]);
+    schools.administeredSchoolIds = vi.fn(async () => [ROOT]);
+    spaces.findSchoolTree = vi.fn(async () => ALL_SPACES.filter((sp) => sp.path.value.startsWith(`/${ROOT}`)));
+    const allowed = await new ReadableSpacesResolver(spaces, memberships, schools).resolve(USER_ID, GlobalRole.USER);
+    // Tout l'arbre actif de l'école, y compris un espace sous un espace archivé.
+    expect([...allowed].sort()).toEqual([ROOT, CLASS_A, GROUP_A1, CLASS_B, UNDER_ARCHIVED].sort());
+  });
+
   it('donne tous les espaces à un SUPER_ADMIN', async () => {
     const { spaces, memberships, schools } = fakeScopeRepository([]);
 

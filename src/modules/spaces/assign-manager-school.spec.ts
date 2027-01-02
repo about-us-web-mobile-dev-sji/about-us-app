@@ -24,7 +24,7 @@ const setup = (directManager: SpaceMembership | null = null) => {
     save: vi.fn(async (m: unknown) => m),
   };
   const useCase = new AssignManagerUseCase(
-    { findByIdOrThrow: vi.fn(async () => ({ id: SPACE, schoolId: SCHOOL })) } as unknown as SpaceRepository,
+    { findByIdOrThrow: vi.fn(async () => ({ id: SPACE, schoolId: SCHOOL, isRoot: () => false })) } as unknown as SpaceRepository,
     memberships as unknown as SpaceMembershipRepository,
     { canManageSpaceOrThrow: vi.fn(async () => undefined) } as unknown as SpaceAuthorizationGateway,
     {
@@ -66,5 +66,17 @@ describe('Nomination du gérant d’un espace', () => {
     await expect(useCase.handle({ spaceId: SPACE as UUID, userId: MEMBER, actorId: ACTOR })).rejects.toBeInstanceOf(
       SpaceManagerAlreadyAssignedException,
     );
+  });
+
+  it('refuse un gérant sur la racine de l’école', async () => {
+    const assign = new AssignManagerUseCase(
+      { findByIdOrThrow: vi.fn(async () => ({ id: SPACE, schoolId: SCHOOL, isRoot: () => true })) } as unknown as SpaceRepository,
+      {} as never,
+      { canManageSpaceOrThrow: vi.fn(async () => undefined) } as never,
+      {} as never,
+    );
+    await expect(
+      assign.handle({ spaceId: SPACE, userId: SPACE, actorId: SPACE } as never),
+    ).rejects.toMatchObject({ code: 'SPACE_ROOT_MANAGER_FORBIDDEN' });
   });
 });

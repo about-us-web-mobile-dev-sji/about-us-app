@@ -41,6 +41,7 @@ import { SpaceController } from './infrastructure/api/controllers/space.controll
 import { SpaceMembershipController } from './infrastructure/api/controllers/space-membership.controller.js';
 import { SpaceInvitationController } from './infrastructure/api/controllers/space-invitation.controller.js';
 import { InvitationAcceptedSpaceListener } from './infrastructure/events/invitation-accepted-space.listener.js';
+import { SchoolMemberJoinedListener } from './infrastructure/events/school-member-joined.listener.js';
 import { SpaceDesignationController } from './infrastructure/api/controllers/space-designation.controller.js';
 import {
   SPACE_REPOSITORY,
@@ -94,6 +95,7 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
   providers: [
     SchoolCreatedListener,
     InvitationAcceptedSpaceListener,
+    SchoolMemberJoinedListener,
     {
       provide: SCHOOL_MEMBERSHIP_GATEWAY,
       useFactory: (schools: SchoolAccessService) => new SchoolMembershipGatewayImpl(schools),
@@ -262,9 +264,9 @@ import { SpaceExceptionFilter } from './infrastructure/api/space-exception.filte
     },
     {
       provide: GetMembersUseCase,
-      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository) =>
-        new GetMembersUseCase(spaces, memberships),
-      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY],
+      useFactory: (spaces: SpaceRepository, memberships: SpaceMembershipRepository, schools: SchoolMembershipGateway) =>
+        new GetMembersUseCase(spaces, memberships, schools),
+      inject: [SPACE_REPOSITORY, SPACE_MEMBERSHIP_REPOSITORY, SCHOOL_MEMBERSHIP_GATEWAY],
     },
     {
       provide: GetEffectiveManagersUseCase,

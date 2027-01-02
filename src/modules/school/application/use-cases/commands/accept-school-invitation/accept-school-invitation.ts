@@ -1,5 +1,6 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InvitationAcceptedEvent } from '../../../events/invitation-accepted.event.js';
+import { SCHOOL_MEMBER_JOINED, SchoolMemberJoinedEvent } from '../../../events/school-member-joined.event.js';
 import { SchoolInvitation } from '../../../../domain/entities/school-invitation.entity.js';
 import { SchoolMembership } from '../../../../domain/entities/school-membership.entity.js';
 import { SchoolRole } from '../../../../domain/enums/school-role.enum.js';
@@ -67,8 +68,16 @@ export class AcceptSchoolInvitation {
     ) {
       throw new SchoolInvitationMismatchException();
     }
-    // The allowed domains may have changed since the invitation was sent.
-    if (!school.acceptsEmail(accepter.email)) {
+    // The platform administrator already sees every school: it never joins one.
+    if (input.platformAdmin) {
+      throw new SchoolMembershipActionForbiddenException(
+        'The platform administrator cannot join a school',
+      );
+    }
+    // Outside the allowed domains, only an invitation from the school or platform
+    // administrator admits the person; a space manager's invitation does not.
+    const outsideDomains = !school.acceptsEmail(accepter.email);
+    if (outsideDomains && invitation.spaceId) {
       throw new SchoolEmailDomainNotAllowedException();
     }
 
@@ -115,6 +124,7 @@ export class AcceptSchoolInvitation {
         grantedBy: invitation.invitedBy,
       });
     }
+    if (outsideDomains) membership.allowOutsideDomains();
     const savedMembership = await this.memberships.save(membership);
 
     invitation.accept(input.userId);
@@ -130,6 +140,10 @@ export class AcceptSchoolInvitation {
         new Date(),
         invitation.spaceId,
       ),
+    );
+    this.eventEmitter.emit(
+      SCHOOL_MEMBER_JOINED,
+      new SchoolMemberJoinedEvent(input.schoolId, input.userId, invitation.invitedBy),
     );
 
     return {

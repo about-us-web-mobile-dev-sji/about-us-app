@@ -13,6 +13,7 @@ export class SchoolMembershipMapper {
       revokedAt: entity.revokedAt ? new Date(entity.revokedAt) : null,
       revokedBy: entity.revokedBy,
       role: entity.role,
+      outsideDomains: entity.outsideDomains ?? false,
     });
   }
 
@@ -33,6 +34,7 @@ export class SchoolMembershipMapper {
       : null;
     entity.revokedBy = primitives.revokedBy;
     entity.role = primitives.role;
+    entity.outsideDomains = primitives.outsideDomains ?? false;
 
     return entity;
   }

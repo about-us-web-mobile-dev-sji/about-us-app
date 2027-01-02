@@ -32,10 +32,12 @@ export class SchoolAccessService {
     if (memberships.length === 0) return new Set();
     const schools = await this.schools.findByIds(memberships.map((m) => m.schoolId));
     const email = (await this.users?.authenticationProfile(userId))?.email;
+    // An external person admitted by an administrator is not cut by the domain rule.
+    const outside = new Set(memberships.filter((m) => m.outsideDomains).map((m) => m.schoolId));
     return new Set(
       schools
         .filter((school) => READABLE_SCHOOL_STATUSES.has(school.status))
-        .filter((school) => !email || school.acceptsEmail(email))
+        .filter((school) => !email || school.acceptsEmail(email) || outside.has(school.id as string))
         .map((school) => school.id as string),
     );
   }

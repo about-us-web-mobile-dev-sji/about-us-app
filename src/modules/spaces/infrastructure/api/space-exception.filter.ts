@@ -32,6 +32,10 @@ export class SpaceExceptionFilter implements ExceptionFilter {
         status = HttpStatus.FORBIDDEN;
         message = 'Cannot delete the school root space via normal operations';
         break;
+      case 'SPACE_ROOT_MANAGER_FORBIDDEN':
+        status = HttpStatus.FORBIDDEN;
+        message = 'The school root has no manager: it is run by the school administrator';
+        break;
       case 'SPACE_CROSS_SCHOOL_MOVE_FORBIDDEN':
         status = HttpStatus.FORBIDDEN;
         message = 'Cannot move space across different schools';

@@ -73,7 +73,18 @@ export class SpaceReadAccess {
    * an active member.
    */
   async managedSpaces(actor: SpaceActor): Promise<Space[]> {
-    if (actor.globalRole === GlobalRole.SUPER_ADMIN) return this.spaces.findRoots();
+    return (await this.managedScope(actor)).map((entry) => entry.space);
+  }
+
+  /**
+   * Same entry points, each marked `administered` when it is the root of a school
+   * the actor administers (or the platform administrator). The manager of a school
+   * root is not its administrator: the portal must show it the manager screens.
+   */
+  async managedScope(actor: SpaceActor): Promise<{ space: Space; administered: boolean }[]> {
+    if (actor.globalRole === GlobalRole.SUPER_ADMIN) {
+      return (await this.spaces.findRoots()).map((space) => ({ space, administered: true }));
+    }
 
     const administered = new Set(await this.schools.administeredSchoolIds(actor.id));
     const roots = administered.size > 0
@@ -87,6 +98,9 @@ export class SpaceReadAccess {
     // administrator, address outside the allowed domains) loses its spaces.
     const readable = candidates.length > 0 ? await this.schools.readableSchoolIds(actor.id) : new Set<string>();
     const managed = candidates.filter((space) => readable.has(space.schoolId));
-    return [...roots, ...managed];
+    return [
+      ...roots.map((space) => ({ space, administered: true })),
+      ...managed.map((space) => ({ space, administered: false })),
+    ];
   }
 }
