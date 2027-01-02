@@ -12,6 +12,7 @@ import {
   CatalogNotificationTemplates,
   escapeHtml,
 } from './infrastructure/templates/notification-templates.js';
+import { BrevoEmailSender } from './infrastructure/email/brevo-email-sender.js';
 import { SmtpEmailSender } from './infrastructure/email/smtp-email-sender.js';
 import { SendNotification } from './application/use-cases/commands/send-notification/send-notification.js';
 import { MarkNotificationRead } from './application/use-cases/commands/mark-notification-read/MarkNotificationRead.js';
@@ -158,6 +159,91 @@ describe('SmtpEmailSender', () => {
         html: '<p>World</p>',
       }),
     ).rejects.toThrow('INVALID_ADDRESS');
+  });
+});
+
+describe('BrevoEmailSender', () => {
+  const brevoConfig = () =>
+    notificationConfig({
+      EMAIL_ENABLED: 'true',
+      EMAIL_PROVIDER: 'brevo',
+      BREVO_API_KEY: 'test-key',
+      EMAIL_FROM_ADDRESS: 'noreply@example.com',
+      EMAIL_FROM_NAME: 'About-Us',
+    });
+  const message = {
+    to: 'user@example.com',
+    subject: 'Hello',
+    text: 'World',
+    html: '<p>World</p>',
+  };
+
+  it('requires BREVO_API_KEY when EMAIL_PROVIDER=brevo', () => {
+    expect(() =>
+      notificationConfig({
+        EMAIL_ENABLED: 'true',
+        EMAIL_PROVIDER: 'brevo',
+        EMAIL_FROM_ADDRESS: 'noreply@example.com',
+      }),
+    ).toThrow('BREVO_API_KEY');
+  });
+
+  it('does not require SMTP_HOST when EMAIL_PROVIDER=brevo', () => {
+    expect(brevoConfig().emailProvider).toBe('brevo');
+  });
+
+  it('posts the message to the Brevo API with the api-key header', async () => {
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ messageId: '<x@y>' }), { status: 201 }),
+    );
+    await new BrevoEmailSender(brevoConfig(), fetchFn as typeof fetch).send(
+      message,
+    );
+    expect(fetchFn).toHaveBeenCalledOnce();
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe('https://api.brevo.com/v3/smtp/email');
+    expect((init.headers as Record<string, string>)['api-key']).toBe(
+      'test-key',
+    );
+    expect(JSON.parse(init.body as string)).toEqual({
+      sender: { email: 'noreply@example.com', name: 'About-Us' },
+      to: [{ email: 'user@example.com' }],
+      subject: 'Hello',
+      htmlContent: '<p>World</p>',
+      textContent: 'World',
+    });
+  });
+
+  it('throws BREVO_REJECTED with Brevo error code on failure', async () => {
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ code: 'unauthorized', message: 'Key not found' }),
+          {
+            status: 401,
+          },
+        ),
+    );
+    await expect(
+      new BrevoEmailSender(brevoConfig(), fetchFn as typeof fetch).send(
+        message,
+      ),
+    ).rejects.toThrow('BREVO_REJECTED 401 unauthorized: Key not found');
+  });
+
+  it('throws EMAIL_DISABLED without calling Brevo when email is disabled', async () => {
+    const fetchFn = vi.fn();
+    await expect(
+      new BrevoEmailSender(
+        notificationConfig({}),
+        fetchFn as typeof fetch,
+      ).send(message),
+    ).rejects.toThrow('EMAIL_DISABLED');
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });
 
@@ -394,9 +480,9 @@ describe('In-app queries and commands', () => {
     const item = await getQuery.handle(recipientId, notifId);
     expect(item.id).toBe(notifId);
 
-    await expect(
-      getQuery.handle(recipientId, randomUUID()),
-    ).rejects.toThrow(NotificationNotFoundException);
+    await expect(getQuery.handle(recipientId, randomUUID())).rejects.toThrow(
+      NotificationNotFoundException,
+    );
   });
 
   it('CountUnreadNotifications delegates to repository', async () => {
