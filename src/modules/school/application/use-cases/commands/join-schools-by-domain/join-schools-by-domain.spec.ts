@@ -28,7 +28,13 @@ const setup = (schools: School[], members: SchoolMembership[] = []) => {
   const store = inMemoryMemberships(members);
   const emit = vi.fn();
   const repo = { findAll: async () => schools } as unknown as SchoolRepository;
-  return { useCase: new JoinSchoolsByDomainUseCase(repo, store.repo, { emit } as never), store, emit };
+  return {
+    useCase: new JoinSchoolsByDomainUseCase(repo, store.repo, {
+      emit,
+    } as never),
+    store,
+    emit,
+  };
 };
 
 describe('JoinSchoolsByDomainUseCase', () => {
@@ -39,7 +45,10 @@ describe('JoinSchoolsByDomainUseCase', () => {
       school('open', []),
       school('blocked', ['lycee.cm'], SchoolStatus.BLOCKED),
     ]);
-    const joined = await ctx.useCase.handle({ userId: 'u1', email: 'Eleve@Lycee.cm' });
+    const joined = await ctx.useCase.handle({
+      userId: 'u1',
+      email: 'Eleve@Lycee.cm',
+    });
 
     expect(joined).toEqual(['lycee']);
     const [membership] = ctx.store.all();
@@ -64,14 +73,20 @@ describe('JoinSchoolsByDomainUseCase', () => {
       revokedBy: 'root',
     });
     const ctx = setup([school('lycee', ['lycee.cm'])], [revoked]);
-    expect(await ctx.useCase.handle({ userId: 'u1', email: 'eleve@lycee.cm' })).toEqual([]);
+    expect(
+      await ctx.useCase.handle({ userId: 'u1', email: 'eleve@lycee.cm' }),
+    ).toEqual([]);
     expect(ctx.store.all()).toHaveLength(1);
     expect(ctx.emit).not.toHaveBeenCalled();
   });
 
   it('tells whether an address may sign up alone', async () => {
     const ctx = setup([school('lycee', ['lycee.cm']), school('open', [])]);
-    expect(await ctx.useCase.schoolsAdmitting('eleve@lycee.cm')).toHaveLength(1);
-    expect(await ctx.useCase.schoolsAdmitting('eleve@gmail.com')).toHaveLength(0);
+    expect(await ctx.useCase.schoolsAdmitting('eleve@lycee.cm')).toHaveLength(
+      1,
+    );
+    expect(await ctx.useCase.schoolsAdmitting('eleve@gmail.com')).toHaveLength(
+      0,
+    );
   });
 });

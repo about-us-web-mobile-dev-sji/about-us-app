@@ -4,7 +4,10 @@ import { SchoolRole } from '../../../../domain/enums/school-role.enum.js';
 import { SchoolStatus } from '../../../../domain/enums/school-status.enum.js';
 import type { SchoolMembershipRepository } from '../../../../domain/repositories/i-school-membership.repository.js';
 import type { SchoolRepository } from '../../../../domain/repositories/i-school.repository.js';
-import { SCHOOL_MEMBER_JOINED, SchoolMemberJoinedEvent } from '../../../events/school-member-joined.event.js';
+import {
+  SCHOOL_MEMBER_JOINED,
+  SchoolMemberJoinedEvent,
+} from '../../../events/school-member-joined.event.js';
 
 /**
  * A person whose address belongs to a school's allowed domains may sign up alone:
@@ -22,14 +25,18 @@ export class JoinSchoolsByDomainUseCase {
   /** Schools whose allowed domains admit this address (sign-up rule). */
   async schoolsAdmitting(email: string) {
     const all = await this.schools.findAll();
-    return all.filter((school) => school.status === SchoolStatus.ACTIVE && school.admitsByDomain(email));
+    return all.filter(
+      (school) =>
+        school.status === SchoolStatus.ACTIVE && school.admitsByDomain(email),
+    );
   }
 
   async handle(input: { userId: string; email: string }): Promise<string[]> {
     const joined: string[] = [];
     for (const school of await this.schoolsAdmitting(input.email)) {
       const schoolId = school.id as string;
-      if (await this.memberships.findBySchoolAndUser(schoolId, input.userId)) continue;
+      if (await this.memberships.findBySchoolAndUser(schoolId, input.userId))
+        continue;
       await this.memberships.save(
         SchoolMembership.create({
           schoolId,

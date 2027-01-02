@@ -36,7 +36,9 @@ export class MembershipDomainsAndUniqueness1792600000000 implements MigrationInt
   }
 
   async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(`DROP INDEX IF EXISTS school.uq_school_memberships_school_user`);
+    await queryRunner.query(
+      `DROP INDEX IF EXISTS school.uq_school_memberships_school_user`,
+    );
     await queryRunner.query(
       `ALTER TABLE IF EXISTS school.school_memberships DROP COLUMN IF EXISTS outside_domains`,
     );
