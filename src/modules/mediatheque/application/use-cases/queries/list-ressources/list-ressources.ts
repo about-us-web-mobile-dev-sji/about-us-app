@@ -13,12 +13,10 @@ export class ListRessources {
   ) {}
 
   async handle(input: ListRessourcesInput): Promise<ListRessourcesOutput> {
-    if (!input.espaceId) {
-      throw new InvalidMediaException('espaceId is required');
-    }
+    if (input.espaceIds.length === 0) return { items: [] };
 
-    const items = await this.medias.findByEspaceId(
-      input.espaceId,
+    const items = await this.medias.findByEspaceIds(
+      input.espaceIds,
       input.search,
     );
 

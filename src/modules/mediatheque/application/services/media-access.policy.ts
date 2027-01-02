@@ -28,6 +28,11 @@ export class MediaAccessPolicy {
     if (!readable.includes(espaceId)) throw new MediaAccessForbiddenException();
   }
 
+  /** Spaces whose resources the actor may read (every active space for the SUPER_ADMIN). */
+  readableEspaceIds(actor: MediaActor): Promise<UUID[]> {
+    return this.spaces.readableSpaceIds(actor);
+  }
+
   async assertCanWrite(actor: MediaActor, espaceId: UUID | null | undefined): Promise<void> {
     if (isSuperAdmin(actor)) return;
     if (!espaceId || !(await this.spaces.canManageSpace(actor, espaceId))) {

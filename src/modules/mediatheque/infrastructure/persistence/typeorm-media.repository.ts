@@ -30,13 +30,14 @@ export class TypeormMediaRepository implements MediaRepository {
     return entity ? MediaMapper.toDomain(entity) : null;
   }
 
-  async findByEspaceId(
-    espaceId: UUID,
+  async findByEspaceIds(
+    espaceIds: UUID[],
     search?: string,
   ): Promise<MediaAggregate[]> {
+    if (espaceIds.length === 0) return [];
     const qb = this.repo
       .createQueryBuilder('media')
-      .where('media.espace_id = :espaceId', { espaceId })
+      .where('media.espace_id IN (:...espaceIds)', { espaceIds })
       .orderBy('media.created_at', 'DESC');
 
     const term = search?.trim();

@@ -12,8 +12,9 @@ export interface MediaRepository {
   findByStorageKey(storageKey: string): Promise<MediaAggregate | null>;
   /** A live resource of the space with this content hash, if any. */
   findBySha256InEspace(espaceId: UUID, sha256: string): Promise<MediaAggregate | null>;
-  findByEspaceId(
-    espaceId: UUID,
+  /** Resources of these spaces, most recent first, optionally filtered by a term. */
+  findByEspaceIds(
+    espaceIds: UUID[],
     search?: string,
   ): Promise<MediaAggregate[]>;
   /** Resources of several spaces whose name matches, most recent first. */

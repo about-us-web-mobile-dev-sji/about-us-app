@@ -46,6 +46,10 @@ function build(options: { readable?: UUID[]; managed?: UUID[]; medias?: MediaAgg
 }
 
 describe('MediaAccessPolicy — lecture', () => {
+  it('donne les espaces lisibles de l’utilisateur, et seulement eux', async () => {
+    await expect(build({ readable: [PARENT, OWN] }).readableEspaceIds(USER)).resolves.toEqual([PARENT, OWN]);
+  });
+
   it('laisse un membre lire les ressources d’un espace parent', async () => {
     await expect(build({ readable: [PARENT, OWN] }).assertCanRead(USER, PARENT)).resolves.toBeUndefined();
   });

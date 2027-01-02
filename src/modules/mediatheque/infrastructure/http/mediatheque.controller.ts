@@ -72,8 +72,16 @@ export class MediathequeController {
 
   @Get()
   async list(@Req() req: AuthenticatedRequest, @Query() query: ListRessourcesDto) {
-    await this.access.assertCanRead(this.actor(req), query.espaceId);
-    return this.listRessources.handle(query);
+    const actor = this.actor(req);
+    let espaceIds: UUID[];
+    if (query.espaceId) {
+      await this.access.assertCanRead(actor, query.espaceId);
+      espaceIds = [query.espaceId];
+    } else {
+      // Sans espace : tous ceux que l'utilisateur peut lire, comme le chat et la recherche.
+      espaceIds = await this.access.readableEspaceIds(actor);
+    }
+    return this.listRessources.handle({ espaceIds, search: query.search });
   }
 
   @Post('presign')

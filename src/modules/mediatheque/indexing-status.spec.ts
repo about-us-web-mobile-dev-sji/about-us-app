@@ -34,16 +34,36 @@ describe('ListRessources — état de traitement', () => {
     const indexed = randomUUID();
     const waiting = randomUUID();
     const medias = {
-      findByEspaceId: vi.fn(async () => [ressource(indexed), ressource(waiting)]),
+      findByEspaceIds: vi.fn(async () => [ressource(indexed), ressource(waiting)]),
     } as unknown as MediaRepository;
     const aiIndexer = {
       statuses: vi.fn(async () => new Map([[indexed, { status: 'indexed' as const, version: 1 }]])),
     } as unknown as AiIndexerGateway;
 
-    const { items } = await new ListRessources(medias, aiIndexer).handle({ espaceId: ESPACE });
+    const { items } = await new ListRessources(medias, aiIndexer).handle({ espaceIds: [ESPACE] });
 
     expect(aiIndexer.statuses).toHaveBeenCalledWith([indexed, waiting]);
     expect(items.map((item) => item.indexing.status)).toEqual(['indexed', 'unknown']);
+  });
+});
+
+describe('ListRessources — plusieurs espaces', () => {
+  it('cherche dans tous les espaces donnés, avec le terme de recherche', async () => {
+    const other = randomUUID();
+    const medias = { findByEspaceIds: vi.fn(async () => []) } as unknown as MediaRepository;
+    const aiIndexer = { statuses: vi.fn(async () => new Map()) } as unknown as AiIndexerGateway;
+
+    await new ListRessources(medias, aiIndexer).handle({ espaceIds: [ESPACE, other], search: 'cours' });
+
+    expect(medias.findByEspaceIds).toHaveBeenCalledWith([ESPACE, other], 'cours');
+  });
+
+  it('ne renvoie rien sans interroger la base quand aucun espace n’est lisible', async () => {
+    const medias = { findByEspaceIds: vi.fn() } as unknown as MediaRepository;
+    const aiIndexer = { statuses: vi.fn() } as unknown as AiIndexerGateway;
+
+    await expect(new ListRessources(medias, aiIndexer).handle({ espaceIds: [] })).resolves.toEqual({ items: [] });
+    expect(medias.findByEspaceIds).not.toHaveBeenCalled();
   });
 });
 
