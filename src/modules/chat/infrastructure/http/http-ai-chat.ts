@@ -26,6 +26,7 @@ export class HttpAiChat implements AiChatGateway {
         messages: request.messages,
         allowedEspaceIds: request.allowedEspaceIds,
         noContext: request.noContext ?? false,
+        generateTitle: request.generateTitle ?? false,
         ...(request.espaceId ? { espaceId: request.espaceId } : {}),
         ...(request.resourceIds?.length
           ? { resourceIds: request.resourceIds }

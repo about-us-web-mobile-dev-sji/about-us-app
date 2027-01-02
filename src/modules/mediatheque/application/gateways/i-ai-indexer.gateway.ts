@@ -5,6 +5,7 @@ export const AI_INDEXER = Symbol('AI_INDEXER');
 export interface AiResourceIndexRequest {
   resourceId: UUID;
   espaceId: UUID;
+  nom: string;
   url: string;
   version: number;
   mimeType: string;

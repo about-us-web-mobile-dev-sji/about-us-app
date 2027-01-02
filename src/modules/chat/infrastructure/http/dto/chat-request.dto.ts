@@ -3,6 +3,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -40,4 +41,21 @@ export class ChatRequestDto {
   @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   resourceIds?: UUID[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  resourceName?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  conversationId?: UUID;
+
+  @IsOptional()
+  @IsBoolean()
+  generateTitle?: boolean;
+
+  @IsOptional()
+  @IsUUID('4')
+  replaceFromMessageId?: UUID;
 }

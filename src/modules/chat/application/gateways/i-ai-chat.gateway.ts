@@ -14,6 +14,7 @@ export interface AiChatReference {
   page: number;
   text: string;
   boxes?: number[][];
+  nom?: string;
 }
 
 export interface AiChatRequest {
@@ -22,11 +23,13 @@ export interface AiChatRequest {
   espaceId?: UUID;
   resourceIds?: UUID[];
   noContext?: boolean;
+  generateTitle?: boolean;
 }
 
 export interface AiChatResponse {
   message: AiChatMessage;
   references?: AiChatReference[];
+  title?: string;
 }
 
 export interface AiChatGateway {

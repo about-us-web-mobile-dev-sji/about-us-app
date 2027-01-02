@@ -7,6 +7,8 @@ import { MoveAuthTablesToAuthenticationSchema1791331200000 } from './migrations/
 import { CreateMediathequeSchema1791400000000 } from './migrations/1791400000000-CreateMediathequeSchema.js';
 import { AddMediaNomCategorie1791500000000 } from './migrations/1791500000000-AddMediaNomCategorie.js';
 import { AddMediaVersion1791600000000 } from './migrations/1791600000000-AddMediaVersion.js';
+import { CreateChatConversations1798878421504 } from './migrations/1798878421504-CreateChatConversations.js';
+import { AddPinnedAtToChatConversations1799000000000 } from './migrations/1799000000000-AddPinnedAtToChatConversations.js';
 
 /** Applied in order at start-up, before any query (and before synchronize). */
 const MIGRATIONS = [
@@ -14,6 +16,8 @@ const MIGRATIONS = [
   CreateMediathequeSchema1791400000000,
   AddMediaNomCategorie1791500000000,
   AddMediaVersion1791600000000,
+  CreateChatConversations1798878421504,
+  AddPinnedAtToChatConversations1799000000000,
 ];
 
 @Module({
@@ -52,6 +56,7 @@ const MIGRATIONS = [
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS notification');
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS spaces');
             await dataSource.query('CREATE SCHEMA IF NOT EXISTS mediatheque');
+            await dataSource.query('CREATE SCHEMA IF NOT EXISTS chat');
 
             // Ancienne contrainte (schoolId, kind) bloquait plusieurs STANDARD par école.
             await dataSource.query(
