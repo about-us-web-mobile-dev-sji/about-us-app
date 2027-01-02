@@ -23,11 +23,15 @@ export interface AiChatRequest {
   espaceId?: UUID;
   resourceIds?: UUID[];
   noContext?: boolean;
+  /** Ask for a short conversation title as well (one more model call). */
+  generateTitle?: boolean;
 }
 
 export interface AiChatResponse {
   message: AiChatMessage;
   references?: AiChatReference[];
+  /** Present when generateTitle was asked and the title could be generated. */
+  title?: string | null;
   /** Model that generated the answer, when the AI service reports it. */
   model?: string;
 }

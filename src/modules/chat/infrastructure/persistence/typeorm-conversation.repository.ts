@@ -28,7 +28,10 @@ export class TypeormConversationRepository implements ConversationRepository {
   }
 
   async findById(id: UUID): Promise<Conversation | null> {
-    const entity = await this.conversations.findOneBy({ id });
+    const entity = await this.conversations.findOneBy({
+      id,
+      deletedAt: IsNull(),
+    });
     return entity ? toConversation(entity) : null;
   }
 
@@ -36,13 +39,44 @@ export class TypeormConversationRepository implements ConversationRepository {
     await this.conversations.update({ id }, { updatedAt: new Date() });
   }
 
+  async rename(id: UUID, title: string): Promise<Conversation> {
+    return this.change(id, { title });
+  }
+
+  async setPinned(id: UUID, pinned: boolean): Promise<Conversation> {
+    return this.change(id, { pinnedAt: pinned ? new Date() : null });
+  }
+
+  async delete(id: UUID): Promise<void> {
+    await this.change(id, { deletedAt: new Date() });
+  }
+
+  /** Updates a conversation without moving it in the list (updated_at is kept). */
+  private async change(
+    id: UUID,
+    values: Partial<
+      Pick<ConversationOrmEntity, 'title' | 'pinnedAt' | 'deletedAt'>
+    >,
+  ): Promise<Conversation> {
+    await this.conversations
+      .createQueryBuilder()
+      .update()
+      .set({ ...values, updatedAt: () => 'updated_at' })
+      .where('id = :id', { id })
+      .execute();
+    return toConversation(await this.conversations.findOneByOrFail({ id }));
+  }
+
   async listByUser(
     userId: UUID,
     { page, limit }: PaginationParams,
   ): Promise<PaginatedResult<Conversation>> {
     const [entities, total] = await this.conversations.findAndCount({
-      where: { userId },
-      order: { updatedAt: 'DESC' },
+      where: { userId, deletedAt: IsNull() },
+      order: {
+        pinnedAt: { direction: 'DESC', nulls: 'LAST' },
+        updatedAt: 'DESC',
+      },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -76,6 +110,21 @@ export class TypeormConversationRepository implements ConversationRepository {
       }),
     );
     return toMessage(saved);
+  }
+
+  async deleteMessagesFrom(message: ConversationMessage): Promise<void> {
+    // Compared in SQL: created_at keeps microseconds, a JavaScript Date does not.
+    await this.messages
+      .createQueryBuilder()
+      .delete()
+      .where('conversation_id = :conversationId', {
+        conversationId: message.conversationId,
+      })
+      .andWhere(
+        'created_at >= (SELECT m.created_at FROM chat.messages m WHERE m.id = :id)',
+        { id: message.id },
+      )
+      .execute();
   }
 
   async findMessage(id: UUID): Promise<ConversationMessage | null> {
@@ -129,6 +178,7 @@ function toConversation(entity: ConversationOrmEntity): Conversation {
     title: entity.title,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
+    pinnedAt: entity.pinnedAt ?? null,
   };
 }
 

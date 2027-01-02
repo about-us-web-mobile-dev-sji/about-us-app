@@ -1,7 +1,8 @@
 import type { UUID } from 'node:crypto';
 import type { GlobalRole } from '../../../../../user/domain/enum/global-role.enum.js';
-import type { ConversationMessage } from '../../../../domain/entities/conversation.js';
+import type { Conversation, ConversationMessage } from '../../../../domain/entities/conversation.js';
 import { ConversationNotFoundException } from '../../../../domain/exceptions/conversation-not-found.exception.js';
+import { InvalidReplacementException } from '../../../../domain/exceptions/invalid-replacement.exception.js';
 import type { ConversationRepository } from '../../../../domain/repositories/i-conversation.repository.js';
 import type { AiChatMessage, AiChatReference } from '../../../gateways/i-ai-chat.gateway.js';
 import type { SendChat } from '../send-chat/send-chat.js';
@@ -15,10 +16,22 @@ export interface AskInConversationInput {
   messages: AiChatMessage[];
   espaceId?: UUID;
   resourceIds?: UUID[];
+  /** Name of the resource the question is about, kept with the question for display. */
+  resourceName?: string;
+  /** New conversation only: ask the AI service for a short title. */
+  generateTitle?: boolean;
+  /**
+   * Rewrites this question of the conversation: it and every later message are
+   * replaced by the new exchange, once the assistant has answered.
+   */
+  replaceFromMessageId?: UUID;
 }
 
 export interface AskInConversationOutput {
   conversationId: UUID;
+  title: string;
+  /** The recorded question, so that it can be rewritten later. */
+  questionId: UUID;
   messageId: UUID;
   message: AiChatMessage;
   references?: AiChatReference[];
@@ -42,31 +55,51 @@ export class AskInConversation {
   ): Promise<AskInConversationOutput> {
     const question = [...input.messages].reverse().find((m) => m.role === 'user')?.content ?? '';
 
-    let conversationId: UUID;
+    if (input.replaceFromMessageId && !input.conversationId) throw new InvalidReplacementException();
+
+    let conversation: Conversation | null = null;
+    let replaced: ConversationMessage | undefined;
     let history: AiChatMessage[];
     if (input.conversationId) {
-      const conversation = await this.conversations.findById(input.conversationId);
+      conversation = await this.conversations.findById(input.conversationId);
       if (!conversation || conversation.userId !== actor.id) throw new ConversationNotFoundException();
-      conversationId = conversation.id;
-      const previous = (await this.conversations.messagesOf(conversationId)).map(toTurn);
-      history = [...previous, { role: 'user' as const, content: question }].slice(-HISTORY_LIMIT);
+      let previous = await this.conversations.messagesOf(conversation.id);
+      if (input.replaceFromMessageId) {
+        const index = previous.findIndex((m) => m.id === input.replaceFromMessageId);
+        replaced = previous[index];
+        if (!replaced || replaced.role !== 'user') throw new InvalidReplacementException();
+        previous = previous.slice(0, index);
+      }
+      history = [...previous.map(toTurn), { role: 'user' as const, content: question }];
     } else {
-      conversationId = (await this.conversations.create(actor.id, titleOf(question))).id;
-      history = input.messages.slice(-HISTORY_LIMIT);
+      history = input.messages;
     }
+    history = history.slice(-HISTORY_LIMIT);
 
+    // Nothing is recorded before the answer: a failed call leaves the conversation as it was.
     const { response, allowedEspaceIds } = await this.sendChat.handleWithScope(actor, {
       messages: history,
       espaceId: input.espaceId,
       resourceIds: input.resourceIds,
+      generateTitle: !conversation && input.generateTitle === true,
     });
+
+    if (!conversation) {
+      conversation = await this.conversations.create(
+        actor.id,
+        titleOf(response.title?.trim() || question),
+      );
+    }
+    const conversationId = conversation.id;
+    if (replaced) await this.conversations.deleteMessagesFrom(replaced);
 
     const params = {
       espaceId: input.espaceId ?? null,
       resourceIds: input.resourceIds ?? [],
+      ...(input.resourceName ? { resourceName: input.resourceName } : {}),
       historyTurns: history.length,
     };
-    await this.conversations.addMessage({
+    const recordedQuestion = await this.conversations.addMessage({
       conversationId,
       role: 'user',
       content: question,
@@ -88,6 +121,8 @@ export class AskInConversation {
 
     return {
       conversationId,
+      title: conversation.title,
+      questionId: recordedQuestion.id,
       messageId: answer.id,
       message: response.message,
       ...(response.references ? { references: response.references } : {}),

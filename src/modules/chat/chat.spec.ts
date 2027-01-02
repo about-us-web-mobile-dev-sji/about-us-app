@@ -16,6 +16,7 @@ import type { SpaceRepository } from '../spaces/domain/repositories/i-space.repo
 import type { SchoolMembershipGateway } from '../spaces/application/ports/school-membership.gateway.js';
 import { SpacePath } from '../spaces/domain/value-objects/space-path.js';
 import { GlobalRole } from '../user/domain/enum/global-role.enum.js';
+import { GlobalExceptionFilter } from '../../shared/infrastructure/http/global-exception.filter.js';
 import type {
   AiChatGateway,
   AiChatRequest,
@@ -32,6 +33,9 @@ import { InMemoryConversationRepository } from './application/testing/in-memory-
 import { ListReportedAnswers } from './application/use-cases/queries/list-reported-answers/list-reported-answers.js';
 import { UserDirectory } from '../user/application/user-directory.js';
 import { ChatController } from './infrastructure/http/chat.controller.js';
+import { DeleteConversation } from './application/use-cases/commands/delete-conversation/delete-conversation.js';
+import { RenameConversation } from './application/use-cases/commands/rename-conversation/rename-conversation.js';
+import { SetConversationPinned } from './application/use-cases/commands/set-conversation-pinned/set-conversation-pinned.js';
 import { HttpAiChat } from './infrastructure/http/http-ai-chat.js';
 import { aiServiceConfig } from '../mediatheque/infrastructure/ai-service.config.js';
 import type {
@@ -440,6 +444,26 @@ describe('HttpAiChat', () => {
     });
   });
 
+  it('demande un titre seulement quand on le lui demande et le rend', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ message: { role: 'model', content: 'Réponse' }, title: 'Horaires' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await new HttpAiChat(
+      aiServiceConfig({
+        AI_SERVICE_URL: 'http://localhost:8000',
+        AI_SERVICE_INTERNAL_TOKEN: 'test-internal-token-0123456789',
+      }),
+    ).send({ messages: MESSAGES, allowedEspaceIds: [], generateTitle: true });
+
+    expect(response.title).toBe('Horaires');
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({ generateTitle: true });
+  });
+
   it('rejette en BadGateway si le service IA répond une erreur', async () => {
     vi.stubGlobal(
       'fetch',
@@ -483,6 +507,9 @@ describe('POST /chat', () => {
         { provide: ListReportedAnswers, useValue: {} },
         { provide: UserDirectory, useValue: {} },
         { provide: ConfigService, useValue: config },
+        { provide: RenameConversation, useValue: {} },
+        { provide: SetConversationPinned, useValue: {} },
+        { provide: DeleteConversation, useValue: {} },
       ],
     })
       .overrideGuard(AuthGuard)
@@ -518,6 +545,81 @@ describe('POST /chat', () => {
       .post('/chat')
       .send({ messages: MESSAGES, allowedEspaceIds: [CLASS_A] });
     expect(invalid.status).toBe(400);
+
+    await app.close();
+  });
+});
+
+describe('Routes de gestion des conversations', () => {
+  async function appWith(repo: InMemoryConversationRepository) {
+    const config = { getOrThrow: vi.fn(() => 'http://localhost:3000') };
+    const module = await Test.createTestingModule({
+      controllers: [ChatController],
+      providers: [
+        { provide: AskInConversation, useValue: {} },
+        { provide: ListConversations, useValue: new ListConversations(repo) },
+        { provide: GetConversation, useValue: {} },
+        { provide: SetMessageSaved, useValue: {} },
+        { provide: ReportMessage, useValue: {} },
+        { provide: ListReportedAnswers, useValue: {} },
+        { provide: UserDirectory, useValue: {} },
+        { provide: ConfigService, useValue: config },
+        { provide: RenameConversation, useValue: new RenameConversation(repo) },
+        { provide: SetConversationPinned, useValue: new SetConversationPinned(repo) },
+        { provide: DeleteConversation, useValue: new DeleteConversation(repo) },
+      ],
+    })
+      .overrideGuard(AuthGuard)
+      .useValue({
+        canActivate: (context: { switchToHttp: () => { getRequest: () => { auth: unknown } } }) => {
+          context.switchToHttp().getRequest().auth = {
+            user: { id: USER_ID, email: 'user@example.com', globalRole: GlobalRole.USER },
+            subjectId: USER_ID,
+            sessionId: randomUUID(),
+          };
+          return true;
+        },
+      })
+      .compile();
+    const app: INestApplication = module.createNestApplication();
+    app.useGlobalFilters(new GlobalExceptionFilter());
+    await app.init();
+    return app;
+  }
+
+  it('renomme, épingle et supprime une conversation de l’utilisateur', async () => {
+    const repo = new InMemoryConversationRepository();
+    const mine = await repo.create(USER_ID as UUID, 'Ancien titre');
+    const app = await appWith(repo);
+    const http = request(app.getHttpServer());
+
+    const renamed = await http.patch(`/chat/conversations/${mine.id}`).send({ title: 'Nouveau' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body).toMatchObject({ id: mine.id, title: 'Nouveau', pinnedAt: null });
+    expect((await http.patch(`/chat/conversations/${mine.id}`).send({ title: '   ' })).status).toBe(400);
+
+    const pinned = await http.patch(`/chat/conversations/${mine.id}/pin`).send({ pinned: true });
+    expect(pinned.status).toBe(200);
+    expect(pinned.body.pinnedAt).toEqual(expect.any(String));
+    expect((await http.patch(`/chat/conversations/${mine.id}/pin`).send({ pinned: 'yes' })).status).toBe(400);
+
+    expect((await http.delete(`/chat/conversations/${mine.id}`)).status).toBe(204);
+    expect((await http.get('/chat/conversations')).body.total).toBe(0);
+    expect((await http.delete(`/chat/conversations/${mine.id}`)).status).toBe(404);
+
+    await app.close();
+  });
+
+  it('répond 404 pour la conversation d’un autre utilisateur', async () => {
+    const repo = new InMemoryConversationRepository();
+    const theirs = await repo.create(randomUUID(), 'À un autre');
+    const app = await appWith(repo);
+    const http = request(app.getHttpServer());
+
+    expect((await http.patch(`/chat/conversations/${theirs.id}`).send({ title: 'x' })).status).toBe(404);
+    expect((await http.patch(`/chat/conversations/${theirs.id}/pin`).send({ pinned: true })).status).toBe(404);
+    expect((await http.delete(`/chat/conversations/${theirs.id}`)).status).toBe(404);
+    expect(repo.conversations[0]).toMatchObject({ title: 'À un autre', pinnedAt: null });
 
     await app.close();
   });

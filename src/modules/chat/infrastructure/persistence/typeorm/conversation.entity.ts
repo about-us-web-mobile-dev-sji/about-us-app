@@ -18,4 +18,11 @@ export class ConversationOrmEntity {
 
   @UpdateDateColumn({ type: 'timestamptz', name: 'updated_at' })
   updatedAt!: Date;
+
+  @Column({ type: 'timestamptz', name: 'pinned_at', nullable: true })
+  pinnedAt!: Date | null;
+
+  /** Hidden from its owner; kept for the reported answers and the statistics. */
+  @Column({ type: 'timestamptz', name: 'deleted_at', nullable: true })
+  deletedAt!: Date | null;
 }

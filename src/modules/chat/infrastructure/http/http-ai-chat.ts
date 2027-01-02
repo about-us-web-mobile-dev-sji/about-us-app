@@ -26,6 +26,8 @@ export class HttpAiChat implements AiChatGateway {
         messages: request.messages,
         allowedEspaceIds: request.allowedEspaceIds,
         noContext: request.noContext ?? false,
+        // Sent only when asked: an AI service older than this field rejects it (422).
+        ...(request.generateTitle ? { generateTitle: true } : {}),
         ...(request.espaceId ? { espaceId: request.espaceId } : {}),
         ...(request.resourceIds?.length
           ? { resourceIds: request.resourceIds }
