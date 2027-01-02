@@ -10,7 +10,7 @@ import type { ConversationRepository } from '../../domain/repositories/i-convers
 
 /** Test double: keeps conversations and messages in memory, in insertion order. */
 export class InMemoryConversationRepository implements ConversationRepository {
-  readonly conversations: Conversation[] = [];
+  readonly conversations: (Conversation & { deletedAt?: Date })[] = [];
   readonly messages: ConversationMessage[] = [];
   private clock = 0;
 
@@ -20,13 +20,38 @@ export class InMemoryConversationRepository implements ConversationRepository {
 
   async create(userId: UUID, title: string): Promise<Conversation> {
     const now = this.now();
-    const conversation = { id: randomUUID(), userId, title, createdAt: now, updatedAt: now };
+    const conversation = { id: randomUUID(), userId, title, createdAt: now, updatedAt: now, pinnedAt: null };
     this.conversations.push(conversation);
     return conversation;
   }
 
   async findById(id: UUID): Promise<Conversation | null> {
-    return this.conversations.find((c) => c.id === id) ?? null;
+    return this.conversations.find((c) => c.id === id && !c.deletedAt) ?? null;
+  }
+
+  async rename(id: UUID, title: string): Promise<Conversation> {
+    return this.change(id, { title });
+  }
+
+  async setPinned(id: UUID, pinned: boolean): Promise<Conversation> {
+    return this.change(id, { pinnedAt: pinned ? this.now() : null });
+  }
+
+  async delete(id: UUID): Promise<void> {
+    this.change(id, { deletedAt: this.now() });
+  }
+
+  private change(id: UUID, values: Partial<Conversation & { deletedAt: Date }>): Conversation {
+    const conversation = this.conversations.find((c) => c.id === id)!;
+    Object.assign(conversation, values);
+    return conversation;
+  }
+
+  async deleteMessagesFrom(message: ConversationMessage): Promise<void> {
+    const later = this.messages.filter(
+      (m) => m.conversationId === message.conversationId && m.createdAt >= message.createdAt,
+    );
+    for (const m of later) this.messages.splice(this.messages.indexOf(m), 1);
   }
 
   async touch(id: UUID): Promise<void> {
@@ -36,8 +61,12 @@ export class InMemoryConversationRepository implements ConversationRepository {
 
   async listByUser(userId: UUID, { page, limit }: PaginationParams): Promise<PaginatedResult<Conversation>> {
     const own = this.conversations
-      .filter((c) => c.userId === userId)
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+      .filter((c) => c.userId === userId && !c.deletedAt)
+      .sort(
+        (a, b) =>
+          (b.pinnedAt?.getTime() ?? -1) - (a.pinnedAt?.getTime() ?? -1) ||
+          b.updatedAt.getTime() - a.updatedAt.getTime(),
+      );
     return {
       items: own.slice((page - 1) * limit, page * limit),
       total: own.length,

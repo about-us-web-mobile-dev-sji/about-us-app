@@ -2,11 +2,13 @@ import { RateLimit } from '../../../../shared/infrastructure/http/rate-limit.js'
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -23,6 +25,9 @@ import {
 } from '../../../auth/infrastructure/api/guard/auth.guard.js';
 import { verifyWebOrigin } from '../../../auth/infrastructure/api/auth-transport.js';
 import { AskInConversation } from '../../application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { DeleteConversation } from '../../application/use-cases/commands/delete-conversation/delete-conversation.js';
+import { RenameConversation } from '../../application/use-cases/commands/rename-conversation/rename-conversation.js';
+import { SetConversationPinned } from '../../application/use-cases/commands/set-conversation-pinned/set-conversation-pinned.js';
 import { ReportMessage } from '../../application/use-cases/commands/report-message/report-message.js';
 import { SetMessageSaved } from '../../application/use-cases/commands/set-message-saved/set-message-saved.js';
 import { GetConversation } from '../../application/use-cases/queries/get-conversation/get-conversation.js';
@@ -35,6 +40,8 @@ import { ListConversations } from '../../application/use-cases/queries/list-conv
 import {
   ChatRequestDto,
   ListConversationsQueryDto,
+  PinConversationDto,
+  RenameConversationDto,
   ReportMessageDto,
   SaveMessageDto,
 } from './dto/chat-request.dto.js';
@@ -58,6 +65,9 @@ export class ChatController {
     private readonly config: ConfigService,
     private readonly reported: ListReportedAnswers,
     private readonly directory: UserDirectory,
+    private readonly renameConversation: RenameConversation,
+    private readonly pinConversation: SetConversationPinned,
+    private readonly deleteConversation: DeleteConversation,
   ) {}
 
   private actor(req: AuthenticatedRequest) {
@@ -82,6 +92,9 @@ export class ChatController {
       messages: body.messages,
       espaceId: body.espaceId,
       resourceIds: body.resourceIds,
+      resourceName: body.resourceName,
+      generateTitle: body.generateTitle,
+      replaceFromMessageId: body.replaceFromMessageId,
     });
   }
 
@@ -121,6 +134,36 @@ export class ChatController {
     @Param('id', new ParseUUIDPipe()) id: UUID,
   ) {
     return this.getConversation.handle(this.actor(req), id);
+  }
+
+  @Patch('conversations/:id')
+  rename(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: RenameConversationDto,
+  ) {
+    this.mutation(req);
+    return this.renameConversation.handle(this.actor(req).id, id, body.title);
+  }
+
+  @Patch('conversations/:id/pin')
+  pin(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+    @Body() body: PinConversationDto,
+  ) {
+    this.mutation(req);
+    return this.pinConversation.handle(this.actor(req).id, id, body.pinned);
+  }
+
+  @Delete('conversations/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(
+    @Req() req: AuthenticatedRequest,
+    @Param('id', new ParseUUIDPipe()) id: UUID,
+  ): Promise<void> {
+    this.mutation(req);
+    await this.deleteConversation.handle(this.actor(req).id, id);
   }
 
   @Put('messages/:id/saved')

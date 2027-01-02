@@ -11,6 +11,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
   ValidateNested,
@@ -49,6 +50,34 @@ export class ChatRequestDto {
   @ArrayMaxSize(100)
   @IsUUID('4', { each: true })
   resourceIds?: UUID[];
+
+  /** Name of the resource the question is about, shown again with the question. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(512)
+  resourceName?: string;
+
+  /** New conversation only: let the assistant propose a short title. */
+  @IsOptional()
+  @IsBoolean()
+  generateTitle?: boolean;
+
+  /** Rewrite this question of the conversation (it and what follows are replaced). */
+  @IsOptional()
+  @IsUUID()
+  replaceFromMessageId?: UUID;
+}
+
+export class RenameConversationDto {
+  @IsString()
+  @Matches(/\S/, { message: 'title must not be blank' })
+  @MaxLength(255)
+  title!: string;
+}
+
+export class PinConversationDto {
+  @IsBoolean()
+  pinned!: boolean;
 }
 
 export class ListConversationsQueryDto {

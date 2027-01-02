@@ -15,6 +15,9 @@ import { SpacesModule } from '../spaces/spaces.module.js';
 import { ReadableSpacesResolver } from '../spaces/application/services/readable-spaces.resolver.js';
 import { AI_CHAT, type AiChatGateway } from './application/gateways/i-ai-chat.gateway.js';
 import { AskInConversation } from './application/use-cases/commands/ask-in-conversation/ask-in-conversation.js';
+import { DeleteConversation } from './application/use-cases/commands/delete-conversation/delete-conversation.js';
+import { RenameConversation } from './application/use-cases/commands/rename-conversation/rename-conversation.js';
+import { SetConversationPinned } from './application/use-cases/commands/set-conversation-pinned/set-conversation-pinned.js';
 import { ReportMessage } from './application/use-cases/commands/report-message/report-message.js';
 import { SendChat } from './application/use-cases/commands/send-chat/send-chat.js';
 import { SetMessageSaved } from './application/use-cases/commands/set-message-saved/set-message-saved.js';
@@ -101,6 +104,22 @@ import { ConversationOrmEntity } from './infrastructure/persistence/typeorm/conv
       provide: ReportMessage,
       inject: [CONVERSATION_REPOSITORY],
       useFactory: (conversations: ConversationRepository) => new ReportMessage(conversations),
+    },
+    {
+      provide: RenameConversation,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new RenameConversation(conversations),
+    },
+    {
+      provide: SetConversationPinned,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) =>
+        new SetConversationPinned(conversations),
+    },
+    {
+      provide: DeleteConversation,
+      inject: [CONVERSATION_REPOSITORY],
+      useFactory: (conversations: ConversationRepository) => new DeleteConversation(conversations),
     },
   ],
 })

@@ -17,6 +17,8 @@ export interface SendChatInput {
   messages: AiChatMessage[];
   espaceId?: UUID;
   resourceIds?: UUID[];
+  /** Also ask the AI service for a short title (start of a conversation). */
+  generateTitle?: boolean;
 }
 
 @Injectable()
@@ -48,6 +50,7 @@ export class SendChat {
         messages: input.messages,
         allowedEspaceIds,
         noContext: true,
+        ...(input.generateTitle ? { generateTitle: true } : {}),
       });
       return { response, allowedEspaceIds };
     }
@@ -57,6 +60,7 @@ export class SendChat {
       allowedEspaceIds,
       espaceId: input.espaceId,
       resourceIds: input.resourceIds,
+      ...(input.generateTitle ? { generateTitle: true } : {}),
     });
     return { response, allowedEspaceIds };
   }

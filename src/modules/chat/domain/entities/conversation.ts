@@ -7,7 +7,10 @@ export interface Conversation {
   userId: UUID;
   title: string;
   createdAt: Date;
+  /** Date of the last exchange; renaming or pinning does not change it. */
   updatedAt: Date;
+  /** Pinned conversations come first in the list, the last pinned first. */
+  pinnedAt: Date | null;
 }
 
 /**
